@@ -20,6 +20,31 @@ public class ProgressTests
         Assert.Equal((watched, resumeAt), (progress.IsWatched, progress.ResumeAt));
     }
 
+    [Fact]
+    public void PlayingAgainKeepsItWatched()
+    {
+        var again = new Progress(5, 1000).After(new Progress(950, 1000));
+        Assert.Equal((true, false, 5), (again.IsWatched, again.IsAtEnd, again.ResumeAt));
+        Assert.True(new Progress(6, 1000).After(again).IsWatched);
+
+        Assert.False(new Progress(5, 1000).After(new Progress(949, 1000)).IsWatched);
+        Assert.False(new Progress(5, 1000).After(null).IsWatched);
+    }
+
+    [Fact]
+    public void WatchedComesBackAfterSaving()
+    {
+        using var temp = new TempFolder();
+        // From before replays were remembered.
+        File.WriteAllText(Path.Combine(temp.Path, "progress.json"), """{ "D:\\A.mkv": { "Position": 96, "Length": 100 } }""");
+        var saved = new SavedFiles(temp.Path);
+        var old = saved.LoadProgress()[@"D:\A.mkv"];
+        Assert.True(old.IsWatched);
+
+        saved.SaveProgress(@"D:\A.mkv", new Progress(5, 100).After(old));
+        Assert.True(saved.LoadProgress()[@"D:\A.mkv"].IsWatched);
+    }
+
     [Theory]
     [InlineData(12, "0:12")]
     [InlineData(3599, "59:59")]

@@ -213,8 +213,9 @@ public partial class MainWindow : Window
         var path = row.Video.Path;
         try
         {
-            var reached = await new VlcPlayer(vlc).Play(path, row.FullName, row.Progress?.ResumeAt ?? 0, progress =>
+            var reached = await new VlcPlayer(vlc).Play(path, row.FullName, row.Progress?.ResumeAt ?? 0, now =>
             {
+                var progress = now.After(_progress.GetValueOrDefault(path));
                 _progress[path] = progress;
                 RowFor(path)?.Update(progress);
                 try
@@ -242,7 +243,7 @@ public partial class MainWindow : Window
         }
 
         // Ready for one more episode, if they're still on the one that just finished.
-        if (OnTv && Selected?.Video.Path == path && ShowList.SelectedItem is ShowRow { Show: var show } && Selected.Progress is { IsWatched: true })
+        if (OnTv && Selected?.Video.Path == path && ShowList.SelectedItem is ShowRow { Show: var show } && Selected.Progress is { IsAtEnd: true })
             SelectEpisode(show.Episodes[Math.Min(show.Episodes.ToList().FindIndex(e => e.Path == path) + 1, show.Episodes.Count - 1)]);
         Refresh();
         FocusList();
