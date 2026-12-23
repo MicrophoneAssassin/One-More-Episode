@@ -12,4 +12,3 @@ Point it at a folder, list movies and TV episodes, play one in VLC, and resume w
 - Controlled by remote, game controller, or keyboard and mouse?
 - Where do cover art and episode info come from: an online source, image files next to the videos, or both?
 - What is it built with? Not decided. Just Pick One (`C:\GameLauncher`) uses .NET 9 and WPF, and already has controller support and a big picture layout to learn from.
-- What is it called?

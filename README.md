@@ -1,4 +1,4 @@
-# Media Center (working name)
+# One More Episode
 
 A sleek, lightweight media center for movie and TV files on your own PC. It tracks what you've watched and where you left off; VLC does the playing.
 

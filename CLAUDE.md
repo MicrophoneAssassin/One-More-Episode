@@ -1,4 +1,4 @@
-# Media Center (working name)
+# One More Episode
 
 Lightweight media center for local movie and TV files; VLC does the playing. Owner: Ryan. Idea card: https://trello.com/c/CDp1Ub7m (AI Cookery board).
 
