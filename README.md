@@ -4,6 +4,15 @@ A sleek, lightweight media center for movie and TV files on your own PC. It trac
 
 **Status:** the first version works: it finds the videos on your drives (or in folders you choose). See your movies and TV episodes, play one in VLC and resume where you left off.
 
+## Gallery
+<p align="center">
+  <img src="docs/screenshots/movies.png" alt="The Movies page: a grid of covers, one part-watched and one watched" width="640">
+</p>
+
+<p align="center">
+  <a href="GALLERY.md">See TV, settings and all five themes in the gallery</a>
+</p>
+
 ## Run
 Needs Windows, [VLC](https://www.videolan.org/vlc/) and a .NET SDK, version 10 or later.
 
