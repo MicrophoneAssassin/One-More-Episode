@@ -1,0 +1,16 @@
+# Build output
+bin/
+obj/
+dist/
+node_modules/
+__pycache__/
+
+# Editor and local settings
+.vs/
+.claude/settings.local.json
+.env
+
+# Video files used for testing
+*.mkv
+*.mp4
+*.avi
