@@ -15,6 +15,7 @@ public sealed class VideoRow(Video video, Progress? progress) : INotifyPropertyC
     public string Name => Video switch
     {
         Episode { Title: "" } e => $"Episode {Numbers(e)}",
+        Episode { Season: 0, Number: 0 } => Video.Title, // an extra with no number
         Episode e => $"{Numbers(e)}. {e.Title}",
         _ => Video.Title,
     };

@@ -10,7 +10,8 @@ public static partial class VideoNames
     /// <param name="root">The library folder.</param>
     /// <param name="path">A video somewhere under it.</param>
     /// <param name="aloneInFolder">True if no other video shares its folder, so the folder's name is about this file.</param>
-    public static Video Read(string root, string path, bool aloneInFolder = false)
+    /// <param name="kind">What the library folder is for. Its videos are all taken as that, whatever they're called.</param>
+    public static Video Read(string root, string path, bool aloneInFolder = false, FolderKind kind = FolderKind.Mixed)
     {
         // The library folder comes first, for when someone picks a single show's folder.
         var folders = new List<string> { Path.GetFileName(Path.TrimEndingDirectorySeparator(root)) };
@@ -18,7 +19,28 @@ public static partial class VideoNames
         folders.AddRange(relative.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries));
 
         var stem = Path.GetFileNameWithoutExtension(path).Replace('_', ' ');
-        return ReadEpisode(path, stem, folders) ?? (Video)ReadMovie(path, stem, folders, aloneInFolder);
+        return kind switch
+        {
+            FolderKind.Tv => ReadEpisode(path, stem, folders) ?? ReadExtra(path, stem, folders),
+            FolderKind.Movies => ReadMovie(path, stem, folders, aloneInFolder),
+            _ => ReadEpisode(path, stem, folders) ?? (Video)ReadMovie(path, stem, folders, aloneInFolder),
+        };
+    }
+
+    /// <summary>Something in a TV folder with no episode number goes with its show's specials, as number 0.</summary>
+    private static Episode ReadExtra(string path, string stem, List<string> folders)
+    {
+        // "TV\Show\Extras\Bloopers.mkv", or "Show\Extras\Bloopers.mkv" when the library folder is the show's own.
+        var folder = folders[0];
+        if (folders.Count > 1 && !ExtrasFolder().IsMatch(folders[1]))
+        {
+            var season = SeasonFolder().Match(folders[1].Replace('_', ' '));
+            if (!season.Success) folder = folders[1];
+            else if (Clean(season.Groups["show"].Value) is { Length: > 0 } named) folder = named;
+        }
+        var show = IsGeneric(folder) ? "" : Clean(folder);
+        var title = Clean(stem);
+        return new Episode(path, title.Length > 0 ? title : stem, show.Length > 0 ? WithYear(show) : "Unknown show", 0, 0, 0);
     }
 
     private static Episode? ReadEpisode(string path, string stem, List<string> folders)
@@ -134,6 +156,9 @@ public static partial class VideoNames
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
+
+    [GeneratedRegex(@"^(?:specials?|extras?|bonus|featurettes|deleted scenes|behind the scenes)$", Options)]
+    private static partial Regex ExtrasFolder();
 
     [GeneratedRegex(@"^(?:tv|tv[ ._-]?(?:shows?|series)|shows|series|videos?|media|downloads?)$", Options)]
     private static partial Regex GenericFolder();

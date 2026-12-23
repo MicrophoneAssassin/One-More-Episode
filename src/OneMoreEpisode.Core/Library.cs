@@ -3,28 +3,18 @@ using System.IO.Enumeration;
 
 namespace OneMoreEpisode.Core;
 
-/// <summary>The movies and shows found in a folder or on every drive. Only reads names; never opens or changes a video.</summary>
+/// <summary>The movies and shows found in the chosen places. Only reads names; never opens or changes a video.</summary>
 public sealed record Library(IReadOnlyList<Movie> Movies, IReadOnlyList<Show> Shows)
 {
     public static readonly Library Empty = new([], []);
+
+    /// <summary>Chosen folders that weren't there or couldn't be read, such as on an unplugged drive.</summary>
+    public IReadOnlyList<string> Missing { get; init; } = [];
 
     private static readonly HashSet<string> Extensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".mkv", ".mp4", ".avi", ".m4v", ".mov", ".wmv", ".webm", ".mpg", ".mpeg", ".ts", ".m2ts", ".flv", ".ogm", ".divx",
     };
-
-    /// <summary>
-    /// Looks through a folder and everything under it. Folders Windows won't let us read are skipped.
-    /// Throws <see cref="DirectoryNotFoundException"/> if the folder isn't there, such as an unplugged drive.
-    /// </summary>
-    public static Library Scan(string folder)
-    {
-        if (!Directory.Exists(folder)) throw new DirectoryNotFoundException(folder);
-
-        // The depth limit stops a folder link that points back at its own parent.
-        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, MaxRecursionDepth = 12 };
-        return FromFiles(folder, Directory.EnumerateFiles(folder, "*", options));
-    }
 
     /// <summary>On a whole drive, anything smaller is nearly always a game's cutscene, a phone clip or not a video at all.</summary>
     private const long SmallestOnADrive = 50 * 1024 * 1024;
@@ -40,46 +30,78 @@ public sealed record Library(IReadOnlyList<Movie> Movies, IReadOnlyList<Show> Sh
         [.. DriveInfo.GetDrives().Where(d => d.DriveType is DriveType.Fixed or DriveType.Removable && d.IsReady).Select(d => d.Name)];
 
     /// <summary>
-    /// Looks through whole drives, leaving out Windows, programs, games, hidden folders and small clips.
-    /// A drive that's unplugged partway keeps what was found on it so far.
+    /// Looks through the chosen folders, and every drive too if <see cref="Places.AutoFind"/> is on. On a whole drive,
+    /// Windows, programs, games, hidden folders and small clips are left out. A chosen folder has no such limits.
     /// </summary>
-    public static Library ScanDrives(IEnumerable<string> drives, long smallest = SmallestOnADrive) =>
-        Build(drives.AsParallel().AsOrdered().SelectMany(drive => Read(drive, FilesOnDrive(drive, smallest))));
+    /// <param name="drives">Normally <see cref="LocalDrives"/>.</param>
+    public static Library Scan(Places places, IEnumerable<string>? drives = null, long smallest = SmallestOnADrive)
+    {
+        var skip = PathSet(places.Skip);
+        var tv = PathSet(places.Tv);
+        var movies = PathSet(places.Movies);
+        var chosen = PathSet(tv.Concat(movies).Except(skip, StringComparer.OrdinalIgnoreCase));
+        // Each chosen folder is looked through on its own, so a scan of the folder or drive around it stops there.
+        var stops = PathSet(chosen.Concat(skip));
 
-    private static List<string> FilesOnDrive(string drive, long smallest)
+        var roots = chosen
+            .Select(folder => (Path: folder, Kind: (tv.Contains(folder) ? FolderKind.Tv : 0) | (movies.Contains(folder) ? FolderKind.Movies : 0), IsDrive: false))
+            .Concat((places.AutoFind ? drives ?? LocalDrives() : []).Where(drive => !stops.Contains(drive))
+                .Select(drive => (Path: drive, Kind: FolderKind.Mixed, IsDrive: true)))
+            .ToList();
+
+        var results = roots.AsParallel().AsOrdered().Select(root =>
+        {
+            var files = new List<string>();
+            var isRead = TryFindFiles(root.Path, root.IsDrive, smallest, stops, files);
+            return (root, isRead, Videos: Read(root.Path, files, root.Kind));
+        }).ToList();
+
+        return Build(results.SelectMany(r => r.Videos)) with
+        {
+            Missing = [.. results.Where(r => !r.isRead && !r.root.IsDrive).Select(r => r.root.Path)],
+        };
+    }
+
+    private static HashSet<string> PathSet(IEnumerable<string> paths) =>
+        new(paths.Select(Path.TrimEndingDirectorySeparator), StringComparer.OrdinalIgnoreCase);
+
+    /// <returns>False if the folder isn't there or couldn't be read to the end. What was found so far is kept.</returns>
+    private static bool TryFindFiles(string root, bool isDrive, long smallest, HashSet<string> stops, List<string> found)
     {
         // Hidden and system folders, such as AppData and the Recycle Bin, are skipped by default.
+        // The depth limit stops a folder link that points back at its own parent.
         var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true };
-        var found = new List<string>();
+        if (!isDrive) options.MaxRecursionDepth = 12;
         try
         {
-            var files = new FileSystemEnumerable<string>(drive, (ref FileSystemEntry entry) => entry.ToFullPath(), options)
+            var files = new FileSystemEnumerable<string>(root, (ref FileSystemEntry entry) => entry.ToFullPath(), options)
             {
                 ShouldIncludePredicate = (ref FileSystemEntry entry) =>
-                    !entry.IsDirectory && entry.Length >= smallest && Extensions.Contains(Path.GetExtension(entry.FileName).ToString()),
+                    !entry.IsDirectory && (!isDrive || entry.Length >= smallest) && Extensions.Contains(Path.GetExtension(entry.FileName).ToString()),
                 ShouldRecursePredicate = (ref FileSystemEntry entry) =>
-                    !entry.FileName.StartsWith('.') && !NotMedia.Contains(entry.FileName.ToString()) && !IsLink(ref entry),
+                    !stops.Contains(entry.ToFullPath())
+                    && (!isDrive || (!entry.FileName.StartsWith('.') && !NotMedia.Contains(entry.FileName.ToString()) && !IsLink(ref entry))),
             };
             foreach (var file in files) found.Add(file);
+            return true;
         }
-        catch (IOException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // Unplugged, or a bad disk. The other drives still count.
+            return false;
         }
-        return found;
     }
 
     /// <summary>A link to another folder would list its videos twice. OneDrive's folders look similar but aren't links.</summary>
     private static bool IsLink(ref FileSystemEntry entry) =>
         entry.Attributes.HasFlag(FileAttributes.ReparsePoint) && entry.ToFileSystemInfo().LinkTarget is not null;
 
-    public static Library FromFiles(string folder, IEnumerable<string> files) => Build(Read(folder, files));
+    public static Library FromFiles(string folder, IEnumerable<string> files, FolderKind kind = FolderKind.Mixed) => Build(Read(folder, files, kind));
 
-    private static List<Video> Read(string folder, IEnumerable<string> files) =>
+    private static List<Video> Read(string folder, IEnumerable<string> files, FolderKind kind) =>
         [.. files
             .Where(file => Extensions.Contains(Path.GetExtension(file)) && !IsSample(file))
             .GroupBy(file => Path.GetDirectoryName(file), StringComparer.OrdinalIgnoreCase)
-            .SelectMany(group => group.Select(file => VideoNames.Read(folder, file, aloneInFolder: group.Count() == 1)))];
+            .SelectMany(group => group.Select(file => VideoNames.Read(folder, file, aloneInFolder: group.Count() == 1, kind)))];
 
     private static Library Build(IEnumerable<Video> found)
     {

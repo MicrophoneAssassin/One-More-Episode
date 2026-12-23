@@ -11,15 +11,17 @@ public sealed class SavedFiles(string folder)
     private readonly string _progress = Path.Combine(folder, "progress.json");
     private readonly string _settings = Path.Combine(folder, "settings.json");
 
-    private sealed record Settings(string? LibraryFolder = null, string? Theme = null);
+    private sealed record Settings(string? LibraryFolder = null, string? Theme = null, Places? Places = null);
 
     private Settings Current => Read<Settings>(_settings) ?? new();
 
-    /// <summary>Null means every drive on this PC.</summary>
-    public string? LibraryFolder
+    public Places Places
     {
-        get => Current.LibraryFolder;
-        set => Write(_settings, Current with { LibraryFolder = value });
+        // LibraryFolder is from when there could only be one, for movies and TV together.
+        get => Current is { Places: { } places } ? places
+            : Current.LibraryFolder is { } folder ? new([folder], [folder], [], AutoFind: false)
+            : Places.Default;
+        set => Write(_settings, Current with { Places = value, LibraryFolder = null });
     }
 
     /// <summary>Null until someone picks one.</summary>

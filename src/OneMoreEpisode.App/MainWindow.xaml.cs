@@ -1,12 +1,9 @@
 using System.ComponentModel;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
-using System.Windows.Interop;
-using Microsoft.Win32;
 using OneMoreEpisode.Core;
 
 namespace OneMoreEpisode.App;
@@ -19,8 +16,7 @@ public partial class MainWindow : Window
 
     private Library _library = Library.Empty;
     private Dictionary<string, Progress> _progress = new(StringComparer.OrdinalIgnoreCase);
-    private string? _folder; // null means every drive
-    private string? _problem;
+    private Places _places = Places.Default;
     private bool _scanning;
     private VideoRow? _playing;
     private bool _closeAfterPlaying;
@@ -34,7 +30,7 @@ public partial class MainWindow : Window
         {
             try
             {
-                _folder = _saved.LibraryFolder;
+                _places = _saved.Places;
                 _progress = new(_saved.LoadProgress(), StringComparer.OrdinalIgnoreCase);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -80,19 +76,7 @@ public partial class MainWindow : Window
         MatchTitleBar();
     }
 
-    /// <summary>A light or dark title bar to suit the theme, whatever Windows is set to. Older versions of Windows ignore it.</summary>
-    private void MatchTitleBar()
-    {
-        var window = new WindowInteropHelper(this).Handle;
-        if (window == IntPtr.Zero) return;
-        var dark = ThemeList.SelectedItem is Theme { IsLight: true } ? 0 : 1;
-        _ = DwmSetWindowAttribute(window, UseImmersiveDarkMode, ref dark, sizeof(int));
-    }
-
-    private const int UseImmersiveDarkMode = 20;
-
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+    private void MatchTitleBar() => TitleBar.Match(this, (Theme)ThemeList.SelectedItem);
 
     private bool OnTv => TvTab.IsChecked == true;
 
@@ -102,20 +86,11 @@ public partial class MainWindow : Window
     {
         if (_scanning) return;
         _scanning = true;
-        _problem = null;
         Refresh();
-        try
-        {
-            _library = await Task.Run(() => _folder is { } folder ? Library.Scan(folder) : Library.ScanDrives(Library.LocalDrives()));
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            _library = Library.Empty;
-            _problem = e is DirectoryNotFoundException
-                ? $"Can't find {_folder}.\nIf it's on another drive, plug it in and choose Rescan."
-                : $"Couldn't read {_folder}.\n{e.Message}";
-        }
+        _library = await Task.Run(() => Library.Scan(_places));
         _scanning = false;
+        if (_library.Missing.Count > 0)
+            MessageText.Text = $"Couldn't read {string.Join(" or ", _library.Missing)}. If it's on another drive, plug it in and choose Rescan.";
 
         var show = (ShowList.SelectedItem as Show)?.Name;
         var movie = (MovieList.SelectedItem as VideoRow)?.Video.Path;
@@ -137,15 +112,15 @@ public partial class MainWindow : Window
     private void Refresh()
     {
         var count = OnTv ? _library.Shows.Count : _library.Movies.Count;
-        EmptyText.Text = _scanning && count == 0 ? (_folder is null ? "Looking for videos on all your drives..." : "Looking for videos...")
-            : _problem ?? (count > 0 ? "" : $"No {(OnTv ? "TV episodes" : "movies")} found {(_folder is null ? "on your drives" : "in this folder")}.");
+        EmptyText.Text = count > 0 ? ""
+            : _scanning ? (_places.AutoFind ? "Looking for videos on all your drives..." : "Looking for videos...")
+            : _places.IsNowhere ? "Choose Folders to say where your movies and shows are."
+            : $"No {(OnTv ? "TV episodes" : "movies")} found.";
         TvPage.Visibility = OnTv && count > 0 ? Visibility.Visible : Visibility.Collapsed;
         MovieList.Visibility = !OnTv && count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        FolderButton.IsEnabled = DrivesButton.IsEnabled = RescanButton.IsEnabled = !_scanning;
+        FoldersButton.IsEnabled = RescanButton.IsEnabled = !_scanning;
         RescanButton.Content = _scanning ? "Scanning..." : "_Rescan";
-        DrivesButton.Visibility = _folder is null ? Visibility.Collapsed : Visibility.Visible;
-        FolderButton.ToolTip = _folder;
 
         SelectedText.Text = _playing is not null ? $"Playing in VLC: {_playing.FullName}" : Selected?.FullName ?? "";
         PlayButton.Content = _playing is not null ? "Playing" : Selected?.PlayText ?? "Play";
@@ -268,30 +243,27 @@ public partial class MainWindow : Window
         if (IsLoaded) Refresh();
     }
 
-    private async void Rescan_Click(object sender, RoutedEventArgs e) => await Scan();
-
-    private async void ChooseFolder_Click(object sender, RoutedEventArgs e)
+    private async void Rescan_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog { Title = "Choose the folder your movies and shows are in" };
-        if (Directory.Exists(_folder)) dialog.InitialDirectory = _folder;
-        if (dialog.ShowDialog(this) != true) return;
-
-        await ScanIn(dialog.FolderName);
+        MessageText.Text = "";
+        await Scan();
     }
 
-    private async void AllDrives_Click(object sender, RoutedEventArgs e) => await ScanIn(null);
-
-    /// <param name="folder">Null for every drive.</param>
-    private async Task ScanIn(string? folder)
+    private async void Folders_Click(object sender, RoutedEventArgs e)
     {
-        _folder = folder;
+        var window = new FoldersWindow(_places) { Owner = this };
+        window.SourceInitialized += (_, _) => TitleBar.Match(window, (Theme)ThemeList.SelectedItem);
+        if (window.ShowDialog() != true) return;
+
+        _places = window.Places;
+        MessageText.Text = "";
         try
         {
-            _saved.LibraryFolder = folder;
+            _saved.Places = _places;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            MessageText.Text = $"Couldn't remember where to look for next time: {error.Message}";
+            MessageText.Text = $"Couldn't remember your folders for next time: {error.Message}";
         }
         await Scan();
     }

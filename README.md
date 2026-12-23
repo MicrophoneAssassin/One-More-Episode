@@ -2,7 +2,7 @@
 
 A sleek, lightweight media center for movie and TV files on your own PC. It tracks what you've watched and where you left off; VLC does the playing.
 
-**Status:** the first version works: it finds the videos on your drives (or in one folder you choose). See your movies and TV episodes, play one in VLC and resume where you left off.
+**Status:** the first version works: it finds the videos on your drives (or in folders you choose). See your movies and TV episodes, play one in VLC and resume where you left off.
 
 ## Run
 Needs Windows, [VLC](https://www.videolan.org/vlc/) and a .NET SDK, version 10 or later.
@@ -12,9 +12,14 @@ dotnet run --project src/OneMoreEpisode.App
 dotnet test
 ```
 
-Arrow keys and Enter, or the mouse. Your videos are never changed: names are cleaned up on screen only. Your folder, theme and progress are saved in `%AppData%\OneMoreEpisode`.
+Arrow keys and Enter, or the mouse. Your videos are never changed: names are cleaned up on screen only. Your folders, theme and progress are saved in `%AppData%\OneMoreEpisode`.
 
-By default it looks through every drive in or plugged into the PC, but not network drives. It leaves out Windows, programs, games, hidden folders and anything under 50 MB. **Choose folder** looks in just one folder, with no size limit.
+By default it looks through every drive in or plugged into the PC, but not network drives. It leaves out Windows, programs, games, hidden folders and anything under 50 MB.
+
+**Folders** is where you change that:
+- Add TV folders and movie folders. Everything in them is listed as that kind, with no size limit. Add a folder to both if it holds both.
+- Add folders to skip.
+- Turn off finding videos on all drives, to use only the folders you added.
 
 The round buttons at the top right change the theme: Arcade, Paper Cup, Video Store, Slime or Lights Out.
 

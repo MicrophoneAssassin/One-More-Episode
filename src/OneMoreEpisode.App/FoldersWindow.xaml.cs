@@ -1,0 +1,57 @@
+using System.Collections.ObjectModel;
+using System.Windows;
+using System.Windows.Controls;
+using Microsoft.Win32;
+using OneMoreEpisode.Core;
+
+namespace OneMoreEpisode.App;
+
+/// <summary>Where to look for videos, and where not to. Nothing changes unless it's saved.</summary>
+public partial class FoldersWindow : Window
+{
+    private readonly ObservableCollection<string> _tv;
+    private readonly ObservableCollection<string> _movies;
+    private readonly ObservableCollection<string> _skip;
+
+    public FoldersWindow(Places places)
+    {
+        InitializeComponent();
+        AutoFind.IsChecked = places.AutoFind;
+        TvFolders.ItemsSource = _tv = [.. places.Tv];
+        MovieFolders.ItemsSource = _movies = [.. places.Movies];
+        SkipFolders.ItemsSource = _skip = [.. places.Skip];
+    }
+
+    public Places Places => new([.. _tv], [.. _movies], [.. _skip], AutoFind.IsChecked == true);
+
+    private void Add_Click(object sender, RoutedEventArgs e)
+    {
+        var (list, title) = sender == AddTv ? (_tv, "Choose TV folders")
+            : sender == AddMovies ? (_movies, "Choose movie folders")
+            : (_skip, "Choose folders to skip");
+        var dialog = new OpenFolderDialog { Title = title, Multiselect = true };
+        if (dialog.ShowDialog(this) != true) return;
+
+        foreach (var folder in dialog.FolderNames)
+        {
+            // Skipping a folder and choosing it can't both be meant, so the newest wins.
+            foreach (var other in list == _skip ? new[] { _tv, _movies } : [_skip]) Remove(other, folder);
+            Remove(list, folder);
+            list.Add(folder);
+        }
+    }
+
+    private static void Remove(ObservableCollection<string> list, string folder)
+    {
+        if (list.FirstOrDefault(f => f.Equals(folder, StringComparison.OrdinalIgnoreCase)) is { } found) list.Remove(found);
+    }
+
+    private void Remove_Click(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        if (ItemsControl.ItemsControlFromItemContainer(button.TemplatedParent as DependencyObject)?.ItemsSource is ObservableCollection<string> list)
+            list.Remove((string)button.DataContext);
+    }
+
+    private void Save_Click(object sender, RoutedEventArgs e) => DialogResult = true;
+}

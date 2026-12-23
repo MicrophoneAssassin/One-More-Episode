@@ -49,8 +49,7 @@
         </Border>
 
         <DockPanel Grid.Row="1" Margin="0,16">
-            <Button x:Name="FolderButton" DockPanel.Dock="Right" Content="Choose _folder..." Click="ChooseFolder_Click" />
-            <Button x:Name="DrivesButton" DockPanel.Dock="Right" Content="_All drives" Margin="0,0,8,0" Click="AllDrives_Click" />
+            <Button x:Name="FoldersButton" DockPanel.Dock="Right" Content="_Folders..." Click="Folders_Click" />
             <Button x:Name="RescanButton" DockPanel.Dock="Right" Margin="0,0,8,0" Click="Rescan_Click" />
             <StackPanel Orientation="Horizontal">
                 <RadioButton x:Name="TvTab" Style="{StaticResource Tab}" Content="_TV" IsChecked="True" Checked="Tab_Checked" />

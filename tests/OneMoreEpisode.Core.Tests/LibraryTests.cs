@@ -45,14 +45,77 @@ public class LibraryTests
         var season = Directory.CreateDirectory(Path.Combine(temp.Path, "Show", "Season 1")).FullName;
         File.WriteAllText(Path.Combine(season, "01.mkv"), "");
         File.WriteAllText(Path.Combine(temp.Path, "Film (1999).MP4"), "");
-        var library = Library.Scan(temp.Path);
+        var library = Library.Scan(Folders(both: [temp.Path]));
         Assert.Equal("Film", Assert.Single(library.Movies).Title);
         Assert.Equal("Show", Assert.Single(library.Shows).Name);
     }
 
+    private static Places Folders(string[]? tv = null, string[]? movies = null, string[]? both = null, string[]? skip = null, bool autoFind = false) =>
+        new([.. tv ?? [], .. both ?? []], [.. movies ?? [], .. both ?? []], skip ?? [], autoFind);
+
+    private static void Add(TempFolder temp, params string[] files)
+    {
+        foreach (var file in files)
+        {
+            var path = Path.Combine(temp.Path, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, "");
+        }
+    }
+
     [Fact]
-    public void AMissingFolderIsAnErrorNotAnEmptyLibrary() =>
-        Assert.Throws<DirectoryNotFoundException>(() => Library.Scan(@"C:\no\such\folder"));
+    public void AMissingFolderIsReportedAndTheRestStillShow()
+    {
+        using var temp = new TempFolder();
+        Add(temp, "Film.mkv");
+        var library = Library.Scan(Folders(movies: [@"C:\no\such\folder", temp.Path]));
+        Assert.Equal("Film", Assert.Single(library.Movies).Title);
+        Assert.Equal([@"C:\no\such\folder"], library.Missing);
+    }
+
+    [Fact]
+    public void AFolderDecidesWhetherItsVideosAreTvOrMovies()
+    {
+        using var temp = new TempFolder();
+        Add(temp, @"A\Night Shift\Bloopers.mkv", @"A\Night Shift\S01E01.mkv", @"B\Odd Film 1x02.mkv");
+        var library = Library.Scan(Folders(tv: [Path.Combine(temp.Path, "A")], movies: [Path.Combine(temp.Path, "B")]));
+        Assert.Equal("Odd Film 1x02", Assert.Single(library.Movies).Title);
+        var show = Assert.Single(library.Shows);
+        Assert.Equal("Night Shift", show.Name);
+        Assert.Equal(["", "Bloopers"], show.Episodes.Select(e => e.Title));
+    }
+
+    [Fact]
+    public void AChosenFolderInsideAnotherIsListedOnceAndDecides()
+    {
+        using var temp = new TempFolder();
+        Add(temp, @"Films\Show S01E01.mkv", "Show S01E02.mkv");
+        var library = Library.Scan(Folders(tv: [temp.Path], movies: [Path.Combine(temp.Path, "films") + @"\"]));
+        Assert.Single(library.Movies);
+        Assert.Equal(2, Assert.Single(Assert.Single(library.Shows).Episodes).Number);
+    }
+
+    [Fact]
+    public void SkipsFoldersButNotAChosenOneInside()
+    {
+        using var temp = new TempFolder();
+        Add(temp, "Film.mkv", @"Camping\clip.mkv", @"Camping\Good\Trip.mkv", @"Camping2\Other.mkv");
+        var camping = Path.Combine(temp.Path, "Camping");
+        string[] Titles(Places places) => [.. Library.Scan(places, [temp.Path], smallest: 0).Movies.Select(m => m.Title)];
+
+        Assert.Equal(["Film", "Other"], Titles(Folders(skip: [camping], autoFind: true)));
+        Assert.Equal(["Film", "Other", "Trip"], Titles(Folders(movies: [Path.Combine(camping, "Good")], skip: [camping], autoFind: true)));
+        Assert.Equal(["Film", "Other"], Titles(Folders(movies: [temp.Path], skip: [camping])));
+        Assert.Empty(Titles(Folders(movies: [camping], skip: [camping])));
+    }
+
+    [Fact]
+    public void AutoFindOffLeavesDrivesAlone()
+    {
+        using var temp = new TempFolder();
+        Add(temp, "Film.mkv");
+        Assert.Empty(Library.Scan(Folders(), [temp.Path], smallest: 0).Movies);
+    }
 
     [Fact]
     public void ScansDrivesTogetherWithoutProgramsGamesOrSmallClips()
@@ -76,7 +139,8 @@ public class LibraryTests
         Add(one, @"Hidden\thing.mp4");
         File.SetAttributes(Path.Combine(one.Path, "Hidden"), FileAttributes.Hidden);
 
-        var library = Library.ScanDrives([one.Path, @"C:\no\such\drive", two.Path], smallest: 100);
+        var library = Library.Scan(Places.Default, [one.Path, @"C:\no\such\drive", two.Path], smallest: 100);
+        Assert.Empty(library.Missing);
         Assert.Equal("Film", Assert.Single(library.Movies).Title);
         Assert.Equal([1, 2], Assert.Single(library.Shows).Episodes.Select(e => e.Season));
     }

@@ -32,16 +32,19 @@ public class ProgressTests
         using var temp = new TempFolder();
         var folder = Path.Combine(temp.Path, "new");
         var saved = new SavedFiles(folder);
-        Assert.Null(saved.LibraryFolder);
+        Assert.Equal(Places.Default, saved.Places);
         Assert.Empty(saved.LoadProgress());
 
-        saved.LibraryFolder = @"D:\Médía";
+        saved.Places = new([@"D:\Médía", @"E:\TV"], [@"D:\Films"], [@"D:\Camping"], AutoFind: true);
         saved.SaveProgress(@"D:\A.mkv", new Progress(5, 100));
         new SavedFiles(folder).SaveProgress(@"D:\B.mkv", new Progress(6, 100)); // a second window
         saved.SaveProgress(@"d:\a.mkv", new Progress(7, 100));
 
         var again = new SavedFiles(folder);
-        Assert.Equal(@"D:\Médía", again.LibraryFolder);
+        Assert.Equal([@"D:\Médía", @"E:\TV"], again.Places.Tv);
+        Assert.Equal([@"D:\Films"], again.Places.Movies);
+        Assert.Equal([@"D:\Camping"], again.Places.Skip);
+        Assert.True(again.Places.AutoFind);
         Assert.Equal(2, again.LoadProgress().Count);
         Assert.Equal(new Progress(7, 100), again.LoadProgress()[@"D:\A.mkv"]);
         Assert.Equal(new Progress(6, 100), again.LoadProgress()[@"D:\B.mkv"]);
@@ -56,10 +59,15 @@ public class ProgressTests
         Assert.Null(saved.Theme);
 
         saved.Theme = "Arcade";
-        Assert.Equal(@"D:\TV", saved.LibraryFolder);
-        saved.LibraryFolder = null;
+        // One folder held both kinds then, and it still does.
+        Assert.Equal([@"D:\TV"], saved.Places.Tv);
+        Assert.Equal([@"D:\TV"], saved.Places.Movies);
+        Assert.False(saved.Places.AutoFind);
+
+        saved.Places = Places.Default;
         Assert.Equal("Arcade", saved.Theme);
-        Assert.Null(saved.LibraryFolder);
+        Assert.True(saved.Places.AutoFind);
+        Assert.Empty(saved.Places.Tv);
     }
 
     [Fact]
