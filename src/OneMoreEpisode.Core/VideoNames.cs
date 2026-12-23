@@ -5,6 +5,8 @@ namespace OneMoreEpisode.Core;
 /// <summary>Works out a movie or episode from its folder and file names.</summary>
 public static partial class VideoNames
 {
+    public const string UnknownShow = "Unknown show";
+
     private static readonly char[] Edges = [' ', '-', '.', '_', ','];
 
     /// <param name="root">The library folder.</param>
@@ -40,7 +42,7 @@ public static partial class VideoNames
         }
         var show = IsGeneric(folder) ? "" : Clean(folder);
         var title = Clean(stem);
-        return new Episode(path, title.Length > 0 ? title : stem, show.Length > 0 ? WithYear(show) : "Unknown show", 0, 0, 0);
+        return new Episode(path, title.Length > 0 ? title : stem, show.Length > 0 ? WithYear(show) : UnknownShow, 0, 0, 0);
     }
 
     private static Episode? ReadEpisode(string path, string stem, List<string> folders)
@@ -81,7 +83,7 @@ public static partial class VideoNames
             : "";
 
         var title = Clean(stem[(match.Index + match.Length)..], stem);
-        return new Episode(path, title, show.Length > 0 ? WithYear(show) : "Unknown show", season, number, Math.Max(number, last));
+        return new Episode(path, title, show.Length > 0 ? WithYear(show) : UnknownShow, season, number, Math.Max(number, last));
     }
 
     private static Movie ReadMovie(string path, string stem, List<string> folders, bool aloneInFolder)
@@ -125,7 +127,12 @@ public static partial class VideoNames
         return Spaces().Replace(text, " ").Trim(Edges).TrimEnd('(', ' ', '-');
     }
 
-    private static bool IsGeneric(string folder) => GenericFolder().IsMatch(folder);
+    /// <summary>True for a name such as "TV" or "Downloads", which says nothing about what's in it.</summary>
+    internal static bool IsGeneric(string folder) => GenericFolder().IsMatch(folder);
+
+    /// <summary>True for "Season 1" or "Extras", but not "Show Name Season 1".</summary>
+    internal static bool IsInsideShow(string folder) => ExtrasFolder().IsMatch(folder)
+        || (SeasonFolder().Match(folder.Replace('_', ' ')) is { Success: true } match && Clean(match.Groups["show"].Value).Length == 0);
 
     private const RegexOptions Options = RegexOptions.IgnoreCase | RegexOptions.CultureInvariant;
 

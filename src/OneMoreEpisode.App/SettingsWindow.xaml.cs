@@ -1,21 +1,24 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Navigation;
 using Microsoft.Win32;
 using OneMoreEpisode.Core;
 
 namespace OneMoreEpisode.App;
 
-/// <summary>Where to look for videos, and where not to. Nothing changes unless it's saved.</summary>
-public partial class FoldersWindow : Window
+/// <summary>Where to look for videos, and the key for downloading covers. Nothing changes unless it's saved.</summary>
+public partial class SettingsWindow : Window
 {
     private readonly ObservableCollection<string> _tv;
     private readonly ObservableCollection<string> _movies;
     private readonly ObservableCollection<string> _skip;
 
-    public FoldersWindow(Places places)
+    public SettingsWindow(Places places, string? tmdbKey)
     {
         InitializeComponent();
+        TmdbKey.Password = tmdbKey ?? "";
         AutoFind.IsChecked = places.AutoFind;
         TvFolders.ItemsSource = _tv = [.. places.Tv];
         MovieFolders.ItemsSource = _movies = [.. places.Movies];
@@ -23,6 +26,12 @@ public partial class FoldersWindow : Window
     }
 
     public Places Places => new([.. _tv], [.. _movies], [.. _skip], AutoFind.IsChecked == true);
+
+    /// <summary>Null if the box is empty.</summary>
+    public string? Key => TmdbKey.Password.Trim() is { Length: > 0 } key ? key : null;
+
+    private void Link_RequestNavigate(object sender, RequestNavigateEventArgs e) =>
+        Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
 
     private void Add_Click(object sender, RoutedEventArgs e)
     {

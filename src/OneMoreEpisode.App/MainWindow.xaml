@@ -24,6 +24,38 @@
                              Visibility="{Binding IsStarted, Converter={StaticResource Show}}" />
             </Grid>
         </DataTemplate>
+        <DataTemplate x:Key="ShowTemplate">
+            <DockPanel>
+                <Border Width="46" Height="69" Margin="0,0,14,0" CornerRadius="5" Background="{DynamicResource BannerBrush}">
+                    <Grid>
+                        <Rectangle RadiusX="5" RadiusY="5" Fill="{DynamicResource ConfettiBrush}" />
+                        <Rectangle RadiusX="5" RadiusY="5"><Rectangle.Fill><ImageBrush ImageSource="{Binding Cover}" Stretch="UniformToFill" /></Rectangle.Fill></Rectangle>
+                    </Grid>
+                </Border>
+                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="66" VerticalAlignment="Center" />
+            </DockPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="MovieTemplate">
+            <StackPanel>
+                <Border Height="216" CornerRadius="8" Background="{DynamicResource BannerBrush}">
+                    <Grid>
+                        <!-- Shows through until there's a cover. -->
+                        <Rectangle Height="84" VerticalAlignment="Top" RadiusX="8" RadiusY="8" Fill="{DynamicResource ConfettiBrush}" />
+                        <TextBlock Text="{Binding Name}" Margin="12,92,12,12" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                   FontFamily="Segoe UI Black" FontSize="17" Foreground="{DynamicResource OnBannerBrush}" />
+                        <Rectangle RadiusX="8" RadiusY="8"><Rectangle.Fill><ImageBrush ImageSource="{Binding Cover}" Stretch="UniformToFill" /></Rectangle.Fill></Rectangle>
+                    </Grid>
+                </Border>
+                <TextBlock Margin="0,8,0,0" Text="{Binding Name}" ToolTip="{Binding FullName}" TextTrimming="CharacterEllipsis" />
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Status}" FontSize="14" Foreground="{DynamicResource QuietTextBrush}" />
+                    <TextBlock Text="{Binding Detail}" FontSize="14" Foreground="{DynamicResource QuietTextBrush}" />
+                </DockPanel>
+                <ProgressBar Height="3" MinHeight="3" Margin="0,6,0,0" Maximum="1" Value="{Binding Fraction, Mode=OneWay}"
+                             Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource TrackBrush}" Style="{StaticResource ThinBar}"
+                             Visibility="{Binding IsStarted, Converter={StaticResource Show}}" />
+            </StackPanel>
+        </DataTemplate>
     </Window.Resources>
 
     <Grid Margin="24">
@@ -49,7 +81,7 @@
         </Border>
 
         <DockPanel Grid.Row="1" Margin="0,16">
-            <Button x:Name="FoldersButton" DockPanel.Dock="Right" Content="_Folders..." Click="Folders_Click" />
+            <Button x:Name="SettingsButton" DockPanel.Dock="Right" Content="_Settings..." Click="Settings_Click" />
             <Button x:Name="RescanButton" DockPanel.Dock="Right" Margin="0,0,8,0" Click="Rescan_Click" />
             <StackPanel Orientation="Horizontal">
                 <RadioButton x:Name="TvTab" Style="{StaticResource Tab}" Content="_TV" IsChecked="True" Checked="Tab_Checked" />
@@ -63,11 +95,8 @@
                 <ColumnDefinition Width="16" />
                 <ColumnDefinition Width="5*" />
             </Grid.ColumnDefinitions>
-            <ListBox x:Name="ShowList" Style="{StaticResource List}" AutomationProperties.Name="Shows" SelectionChanged="ShowList_SelectionChanged" KeyDown="ShowList_KeyDown">
-                <ListBox.ItemTemplate>
-                    <DataTemplate><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" /></DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
+            <ListBox x:Name="ShowList" Style="{StaticResource List}" AutomationProperties.Name="Shows" ItemTemplate="{StaticResource ShowTemplate}"
+                     SelectionChanged="ShowList_SelectionChanged" KeyDown="ShowList_KeyDown" />
             <ListBox x:Name="EpisodeList" Grid.Column="2" Style="{StaticResource List}" AutomationProperties.Name="Episodes" ItemTemplate="{StaticResource VideoTemplate}"
                      SelectionChanged="Video_SelectionChanged" KeyDown="Video_KeyDown" MouseDoubleClick="Video_DoubleClick">
                 <ListBox.GroupStyle>
@@ -82,8 +111,10 @@
             </ListBox>
         </Grid>
 
-        <ListBox x:Name="MovieList" Grid.Row="2" Style="{StaticResource List}" AutomationProperties.Name="Movies" ItemTemplate="{StaticResource VideoTemplate}" Visibility="Collapsed"
-                 SelectionChanged="Video_SelectionChanged" KeyDown="Video_KeyDown" MouseDoubleClick="Video_DoubleClick" />
+        <ListBox x:Name="MovieList" Grid.Row="2" Style="{StaticResource List}" AutomationProperties.Name="Movies" ItemTemplate="{StaticResource MovieTemplate}" Visibility="Collapsed"
+                 ItemContainerStyle="{StaticResource TileRow}" SelectionChanged="Video_SelectionChanged" KeyDown="Video_KeyDown" MouseDoubleClick="Video_DoubleClick">
+            <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
+        </ListBox>
 
         <TextBlock x:Name="EmptyText" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="520"
                    Foreground="{DynamicResource QuietTextBrush}" FontSize="18" />

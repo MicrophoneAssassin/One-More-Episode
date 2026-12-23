@@ -22,12 +22,20 @@ A whole-drive scan can't tell a home video or a game's cutscene from a movie, so
 ## 4. Folders (built, 2026-12-22)
 Any number of TV folders, movie folders and folders to skip, and a switch for finding videos on all drives.
 
-## Later: cover art
-Download cover art for movies and shows, and show it in the lists (asked for 2026-12-22). Needs the cover art question below answered first. Downloaded art goes in the app's own folder, not next to the videos.
+## 5. Cover art (built, 2026-12-22)
+Movies are a grid of posters, and each show has one beside it. Pictures next to the videos come first, then TMDB with each person's own key.
+
+TMDB's rules: credit them, show their logo, and keep nothing longer than 6 months. Free for non-commercial use only.
+
+Still to do:
+- Try it with a real key. So far it's been tested against a stand-in for TMDB.
+- Show the TMDB logo in Settings.
+- If wrong covers turn out to be a problem, add a way to fix one by hand.
 
 ## Open questions
 - Controlled by remote, game controller, or keyboard and mouse?
-- Where do cover art and episode info come from: an online source, image files next to the videos, or both? Downloading is wanted; which online source is still open, and most need a free API key, which can't go in the repo.
+- Where does episode info come from: TMDB like the covers, files next to the videos, or both?
 
 ## Decided
+- Cover art comes from TMDB, with files next to the videos used first (2026-12-22).
 - Built with WPF on .NET 10 (Ryan, 2026-12-22). Windows only for now. Logic stays out of the window so a Mac version could reuse it. Just Pick One (`C:\GameLauncher`) has controller support and a big picture layout to learn from.

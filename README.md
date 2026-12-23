@@ -16,10 +16,17 @@ Arrow keys and Enter, or the mouse. Your videos are never changed: names are cle
 
 By default it looks through every drive in or plugged into the PC, but not network drives. It leaves out Windows, programs, games, hidden folders and anything under 50 MB.
 
-**Folders** is where you change that:
+**Settings** is where you change that:
 - Add TV folders and movie folders. Everything in them is listed as that kind, with no size limit. Add a folder to both if it holds both.
 - Add folders to skip.
 - Turn off finding videos on all drives, to use only the folders you added.
+
+### Cover art
+A `poster.jpg` next to a video is used if there is one. To download the rest from [TMDB](https://www.themoviedb.org), get a free key from your [TMDB account settings](https://www.themoviedb.org/settings/api) and paste it into **Settings**. Either the API key or the read access token works. It's saved in `settings.json` in the folder above, not encrypted.
+
+Only show names, and the names and years of movies that have a year, are sent to TMDB. Covers are kept in that same folder for up to 6 months, then downloaded again, because TMDB doesn't allow keeping them longer.
+
+This application uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
 
 The round buttons at the top right change the theme: Arcade, Paper Cup, Video Store, Slime or Lights Out.
 

@@ -1,13 +1,10 @@
-using System.ComponentModel;
 using OneMoreEpisode.Core;
 
 namespace OneMoreEpisode.App;
 
 /// <summary>A movie or episode as the lists show it.</summary>
-public sealed class VideoRow(Video video, Progress? progress) : INotifyPropertyChanged
+public sealed class VideoRow(Video video, Progress? progress) : CoverRow
 {
-    public event PropertyChangedEventHandler? PropertyChanged;
-
     public Video Video { get; } = video;
 
     public Progress? Progress { get; private set; } = progress;
@@ -48,7 +45,7 @@ public sealed class VideoRow(Video video, Progress? progress) : INotifyPropertyC
     public void Update(Progress progress)
     {
         Progress = progress;
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
+        Changed();
     }
 
     /// <summary>What a screen reader says.</summary>

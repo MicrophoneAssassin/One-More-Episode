@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.IO;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -11,8 +12,13 @@ namespace OneMoreEpisode.App;
 public partial class MainWindow : Window
 {
     // The variable is for trying the app out without touching real progress.
-    private readonly SavedFiles _saved = new(Environment.GetEnvironmentVariable("ONEMOREEPISODE_DATA")
-        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OneMoreEpisode"));
+    private static readonly string DataFolder = Environment.GetEnvironmentVariable("ONEMOREEPISODE_DATA")
+        ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OneMoreEpisode");
+
+    private readonly SavedFiles _saved = new(DataFolder);
+    private readonly Covers _covers = new(Path.Combine(DataFolder, "covers"), new HttpClient { Timeout = TimeSpan.FromSeconds(20) });
+    private CancellationTokenSource _coverWork = new();
+    private string? _tmdbKey;
 
     private Library _library = Library.Empty;
     private Dictionary<string, Progress> _progress = new(StringComparer.OrdinalIgnoreCase);
@@ -31,6 +37,7 @@ public partial class MainWindow : Window
             try
             {
                 _places = _saved.Places;
+                _tmdbKey = _saved.TmdbKey;
                 _progress = new(_saved.LoadProgress(), StringComparer.OrdinalIgnoreCase);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -92,18 +99,77 @@ public partial class MainWindow : Window
         if (_library.Missing.Count > 0)
             MessageText.Text = $"Couldn't read {string.Join(" or ", _library.Missing)}. If it's on another drive, plug it in and choose Rescan.";
 
-        var show = (ShowList.SelectedItem as Show)?.Name;
+        var show = (ShowList.SelectedItem as ShowRow)?.Name;
         var movie = (MovieList.SelectedItem as VideoRow)?.Video.Path;
         var movies = _library.Movies.Select(Row).ToList();
         MovieList.ItemsSource = movies;
         MovieList.SelectedItem = movies.Find(row => row.Video.Path == movie) ?? movies.FirstOrDefault();
-        ShowList.ItemsSource = _library.Shows;
-        ShowList.SelectedItem = _library.Shows.FirstOrDefault(s => s.Name == show) ?? _library.Shows.FirstOrDefault();
+        var shows = _library.Shows.Select(s => new ShowRow(s)).ToList();
+        ShowList.ItemsSource = shows;
+        ShowList.SelectedItem = shows.Find(row => row.Name == show) ?? shows.FirstOrDefault();
 
         if (_library.Shows.Count == 0 && _library.Movies.Count > 0) MoviesTab.IsChecked = true;
         else if (_library.Movies.Count == 0 && _library.Shows.Count > 0) TvTab.IsChecked = true;
         Refresh();
         FocusList();
+        _ = LoadCovers(movies, shows);
+    }
+
+    /// <summary>Shows the covers already on this PC, then downloads the rest if there's a key.</summary>
+    private async Task LoadCovers(List<VideoRow> movies, List<ShowRow> shows)
+    {
+        _coverWork.Cancel();
+        _coverWork = new();
+        var cancel = _coverWork.Token;
+        var key = _tmdbKey;
+
+        var perFolder = movies.CountBy(row => Path.GetDirectoryName(row.Video.Path)!, StringComparer.OrdinalIgnoreCase).ToDictionary(StringComparer.OrdinalIgnoreCase);
+        // Big enough to stay sharp on a high-resolution screen.
+        var scale = System.Windows.Media.VisualTreeHelper.GetDpi(this).DpiScaleX;
+        var all = movies.Select(row => (Row: (CoverRow)row, Subject: CoverSubject.For((Movie)row.Video), Width: 150,
+                Own: (Func<string?>)(() => OwnCovers.For((Movie)row.Video, perFolder[Path.GetDirectoryName(row.Video.Path)!] == 1))))
+            .Concat(shows.Select(row => (Row: (CoverRow)row, Subject: CoverSubject.For(row.Show), Width: 46, Own: (Func<string?>)(() => OwnCovers.For(row.Show)))))
+            .ToList();
+
+        bool TryShow(CoverRow row, string? file, int width)
+        {
+            if (file is null || CoverRow.Load(file, (int)(width * scale)) is not { } cover) return false;
+            Dispatcher.BeginInvoke(() => row.SetCover(cover));
+            return true;
+        }
+
+        try
+        {
+            await Task.Run(async () =>
+            {
+                _covers.DeleteOld();
+                var missing = all.Where(c => !cancel.IsCancellationRequested
+                    && !TryShow(c.Row, c.Own(), c.Width) && !TryShow(c.Row, _covers.Saved(c.Subject), c.Width)).ToList();
+                if (key is null) return;
+                // The same film can be there twice. Ask once.
+                await Parallel.ForEachAsync(missing.GroupBy(c => c.Subject), new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancel }, async (same, stop) =>
+                {
+                    var file = await _covers.Download(same.Key, key, stop);
+                    foreach (var c in same) TryShow(c.Row, file, c.Width);
+                });
+            }, cancel);
+        }
+        catch (Exception) when (cancel.IsCancellationRequested)
+        {
+            // A newer scan has taken over.
+        }
+        catch (BadKeyException)
+        {
+            MessageText.Text = "TMDB didn't accept your key, so there are no new covers. Check it in Settings.";
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
+        {
+            MessageText.Text = "Couldn't get covers from TMDB. Check your connection, then choose Rescan.";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            MessageText.Text = $"Couldn't save covers: {e.Message}";
+        }
     }
 
     private VideoRow Row(Video video) => new(video, _progress.GetValueOrDefault(video.Path));
@@ -114,12 +180,12 @@ public partial class MainWindow : Window
         var count = OnTv ? _library.Shows.Count : _library.Movies.Count;
         EmptyText.Text = count > 0 ? ""
             : _scanning ? (_places.AutoFind ? "Looking for videos on all your drives..." : "Looking for videos...")
-            : _places.IsNowhere ? "Choose Folders to say where your movies and shows are."
+            : _places.IsNowhere ? "Choose Settings to say where your movies and shows are."
             : $"No {(OnTv ? "TV episodes" : "movies")} found.";
         TvPage.Visibility = OnTv && count > 0 ? Visibility.Visible : Visibility.Collapsed;
         MovieList.Visibility = !OnTv && count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        FoldersButton.IsEnabled = RescanButton.IsEnabled = !_scanning;
+        SettingsButton.IsEnabled = RescanButton.IsEnabled = !_scanning;
         RescanButton.Content = _scanning ? "Scanning..." : "_Rescan";
 
         SelectedText.Text = _playing is not null ? $"Playing in VLC: {_playing.FullName}" : Selected?.FullName ?? "";
@@ -176,7 +242,7 @@ public partial class MainWindow : Window
         }
 
         // Ready for one more episode, if they're still on the one that just finished.
-        if (OnTv && Selected?.Video.Path == path && ShowList.SelectedItem is Show show && Selected.Progress is { IsWatched: true })
+        if (OnTv && Selected?.Video.Path == path && ShowList.SelectedItem is ShowRow { Show: var show } && Selected.Progress is { IsWatched: true })
             SelectEpisode(show.Episodes[Math.Min(show.Episodes.ToList().FindIndex(e => e.Path == path) + 1, show.Episodes.Count - 1)]);
         Refresh();
         FocusList();
@@ -203,7 +269,7 @@ public partial class MainWindow : Window
 
     private void ShowList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (ShowList.SelectedItem is not Show show)
+        if (ShowList.SelectedItem is not ShowRow { Show: var show })
         {
             EpisodeList.ItemsSource = null;
             return;
@@ -249,21 +315,23 @@ public partial class MainWindow : Window
         await Scan();
     }
 
-    private async void Folders_Click(object sender, RoutedEventArgs e)
+    private async void Settings_Click(object sender, RoutedEventArgs e)
     {
-        var window = new FoldersWindow(_places) { Owner = this };
+        var window = new SettingsWindow(_places, _tmdbKey) { Owner = this };
         window.SourceInitialized += (_, _) => TitleBar.Match(window, (Theme)ThemeList.SelectedItem);
         if (window.ShowDialog() != true) return;
 
         _places = window.Places;
+        _tmdbKey = window.Key;
         MessageText.Text = "";
         try
         {
             _saved.Places = _places;
+            _saved.TmdbKey = _tmdbKey;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            MessageText.Text = $"Couldn't remember your folders for next time: {error.Message}";
+            MessageText.Text = $"Couldn't remember your settings for next time: {error.Message}";
         }
         await Scan();
     }

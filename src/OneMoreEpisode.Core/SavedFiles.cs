@@ -11,7 +11,7 @@ public sealed class SavedFiles(string folder)
     private readonly string _progress = Path.Combine(folder, "progress.json");
     private readonly string _settings = Path.Combine(folder, "settings.json");
 
-    private sealed record Settings(string? LibraryFolder = null, string? Theme = null, Places? Places = null);
+    private sealed record Settings(string? LibraryFolder = null, string? Theme = null, Places? Places = null, string? TmdbKey = null);
 
     private Settings Current => Read<Settings>(_settings) ?? new();
 
@@ -29,6 +29,13 @@ public sealed class SavedFiles(string folder)
     {
         get => Current.Theme;
         set => Write(_settings, Current with { Theme = value });
+    }
+
+    /// <summary>For downloading covers. Null if there isn't one, and then nothing is looked up.</summary>
+    public string? TmdbKey
+    {
+        get => Current.TmdbKey;
+        set => Write(_settings, Current with { TmdbKey = value });
     }
 
     /// <summary>Progress by the video's full path, ignoring case.</summary>

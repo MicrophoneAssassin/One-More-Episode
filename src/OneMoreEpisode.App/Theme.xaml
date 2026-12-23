@@ -93,6 +93,24 @@
         </Setter>
     </Style>
 
+    <Style x:Key="KeyBox" TargetType="PasswordBox">
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource TextBrush}" />
+        <Setter Property="Background" Value="{DynamicResource PageBrush}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="PasswordBox">
+                    <Border x:Name="Body" CornerRadius="8" Padding="10,8" Background="{TemplateBinding Background}" BorderThickness="2" BorderBrush="{DynamicResource TrackBrush}">
+                        <ScrollViewer x:Name="PART_ContentHost" Focusable="False" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Body" Property="BorderBrush" Value="{DynamicResource AccentBrush}" /></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <Style x:Key="ThinBar" TargetType="ProgressBar">
         <Setter Property="Template">
             <Setter.Value>
@@ -124,6 +142,12 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!-- A cover, in a grid of them. -->
+    <Style x:Key="TileRow" TargetType="ListBoxItem" BasedOn="{StaticResource Row}">
+        <Setter Property="Width" Value="176" />
+        <Setter Property="VerticalContentAlignment" Value="Top" />
     </Style>
 
     <Style x:Key="List" TargetType="ListBox">
