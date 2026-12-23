@@ -62,6 +62,13 @@ public sealed record Library(IReadOnlyList<Movie> Movies, IReadOnlyList<Show> Sh
         };
     }
 
+    /// <summary>The same library without the videos in skipped folders, to save scanning again.</summary>
+    public Library Without(Places places) => this with
+    {
+        Movies = [.. Movies.Where(m => !places.Skips(m.Path))],
+        Shows = [.. Shows.Select(s => s with { Episodes = [.. s.Episodes.Where(e => !places.Skips(e.Path))] }).Where(s => s.Episodes.Count > 0)],
+    };
+
     private static HashSet<string> PathSet(IEnumerable<string> paths) =>
         new(paths.Select(Path.TrimEndingDirectorySeparator), StringComparer.OrdinalIgnoreCase);
 

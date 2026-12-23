@@ -27,7 +27,7 @@ By default it looks through every drive in or plugged into the PC, but not netwo
 
 **Settings** is where you change that:
 - Add TV folders and movie folders. Everything in them is listed as that kind, with no size limit. Add a folder to both if it holds both.
-- Add folders to skip.
+- Add folders to skip. You can also right-click a movie, show or episode and choose **Ignore media from** its folder, or one further up.
 - Turn off finding videos on all drives, to use only the folders you added.
 
 ### Cover art

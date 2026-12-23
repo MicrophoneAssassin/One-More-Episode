@@ -110,6 +110,44 @@ public class LibraryTests
     }
 
     [Fact]
+    public void IgnoringAFolderMatchesScanningAgain()
+    {
+        using var temp = new TempFolder();
+        Add(temp, "Film.mkv", @"Junk\clip.mkv", @"Junk\Deep\Show S01E01.mkv", @"Junk\Good\Trip.mkv", @"Junk2\Show S01E02.mkv", @"Junk2\Gone S01E01.mkv");
+        string In(string folder) => Path.Combine(temp.Path, folder);
+        static string[] Paths(Library library) => [.. library.Movies.Select(m => m.Path), .. library.Shows.SelectMany(s => s.Episodes).Select(e => e.Path)];
+
+        var before = Folders(movies: [In(@"Junk\Good")], autoFind: true);
+        var library = Library.Scan(before, [temp.Path], smallest: 0);
+        foreach (var (folder, left) in new[] { ("Junk", 4), (@"junk\good", 5), ("Junk2", 4) })
+        {
+            var after = before.Ignoring(In(folder));
+            Assert.Equal(left, Paths(library.Without(after)).Length);
+            Assert.Equal(Paths(Library.Scan(after, [temp.Path], smallest: 0)), Paths(library.Without(after)));
+        }
+    }
+
+    [Fact]
+    public void IgnoringAChosenFolderStopsChoosingIt()
+    {
+        var places = Folders(both: [@"D:\Media\", @"D:\Other"], skip: [@"D:\Old"]).Ignoring(@"d:\media");
+        Assert.Equal([@"D:\Other"], places.Tv);
+        Assert.Equal([@"D:\Other"], places.Movies);
+        Assert.Equal([@"D:\Old", @"d:\media"], places.Skip);
+    }
+
+    [Fact]
+    public void OffersFoldersToIgnoreNearestFirst()
+    {
+        var places = Folders(tv: [@"D:\Media\TV"], autoFind: true);
+        Assert.Equal([@"C:\Users\me\Clips", @"C:\Users\me", @"C:\Users"], places.FoldersToIgnore([@"C:\Users\me\Clips\a.mkv"]));
+        Assert.Equal([@"C:\"], places.FoldersToIgnore([@"C:\a.mkv"])); // not in a folder
+        Assert.Equal([@"D:\Media\TV\Show", @"D:\Media\TV"], places.FoldersToIgnore([@"D:\Media\TV\Show\S1\1.mkv", @"D:\Media\tv\show\S2\1.mkv"]));
+        Assert.Equal([@"C:\Show", @"E:\Show"], places.FoldersToIgnore([@"C:\Show\1.mkv", @"C:\Show\2.mkv", @"E:\Show\3.mkv"]));
+        Assert.Empty(places.FoldersToIgnore([]));
+    }
+
+    [Fact]
     public void AutoFindOffLeavesDrivesAlone()
     {
         using var temp = new TempFolder();

@@ -95,10 +95,13 @@
                 <ColumnDefinition Width="16" />
                 <ColumnDefinition Width="5*" />
             </Grid.ColumnDefinitions>
-            <ListBox x:Name="ShowList" Style="{StaticResource List}" AutomationProperties.Name="Shows" ItemTemplate="{StaticResource ShowTemplate}"
-                     SelectionChanged="ShowList_SelectionChanged" KeyDown="ShowList_KeyDown" />
-            <ListBox x:Name="EpisodeList" Grid.Column="2" Style="{StaticResource List}" AutomationProperties.Name="Episodes" ItemTemplate="{StaticResource VideoTemplate}"
+            <ListBox x:Name="ShowList" Style="{StaticResource List}" ContextMenuOpening="List_ContextMenuOpening" AutomationProperties.Name="Shows" ItemTemplate="{StaticResource ShowTemplate}"
+                     SelectionChanged="ShowList_SelectionChanged" KeyDown="ShowList_KeyDown">
+                <ListBox.ContextMenu><ContextMenu /></ListBox.ContextMenu>
+            </ListBox>
+            <ListBox x:Name="EpisodeList" Grid.Column="2" Style="{StaticResource List}" ContextMenuOpening="List_ContextMenuOpening" AutomationProperties.Name="Episodes" ItemTemplate="{StaticResource VideoTemplate}"
                      SelectionChanged="Video_SelectionChanged" KeyDown="Video_KeyDown" MouseDoubleClick="Video_DoubleClick">
+                <ListBox.ContextMenu><ContextMenu /></ListBox.ContextMenu>
                 <ListBox.GroupStyle>
                     <GroupStyle>
                         <GroupStyle.HeaderTemplate>
@@ -111,8 +114,9 @@
             </ListBox>
         </Grid>
 
-        <ListBox x:Name="MovieList" Grid.Row="2" Style="{StaticResource List}" AutomationProperties.Name="Movies" ItemTemplate="{StaticResource MovieTemplate}" Visibility="Collapsed"
+        <ListBox x:Name="MovieList" Grid.Row="2" Style="{StaticResource List}" ContextMenuOpening="List_ContextMenuOpening" AutomationProperties.Name="Movies" ItemTemplate="{StaticResource MovieTemplate}" Visibility="Collapsed"
                  ItemContainerStyle="{StaticResource TileRow}" SelectionChanged="Video_SelectionChanged" KeyDown="Video_KeyDown" MouseDoubleClick="Video_DoubleClick">
+            <ListBox.ContextMenu><ContextMenu /></ListBox.ContextMenu>
             <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
         </ListBox>
 

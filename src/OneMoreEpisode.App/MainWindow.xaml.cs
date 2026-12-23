@@ -99,20 +99,28 @@ public partial class MainWindow : Window
         if (_library.Missing.Count > 0)
             MessageText.Text = $"Couldn't read {string.Join(" or ", _library.Missing)}. If it's on another drive, plug it in and choose Rescan.";
 
-        var show = (ShowList.SelectedItem as ShowRow)?.Name;
-        var movie = (MovieList.SelectedItem as VideoRow)?.Video.Path;
+        ShowLibrary();
+    }
+
+    /// <summary>Fills the lists, staying on what was selected, or near it if that's gone.</summary>
+    private void ShowLibrary()
+    {
+        var (show, showIndex) = ((ShowList.SelectedItem as ShowRow)?.Name, ShowList.SelectedIndex);
+        var (movie, movieIndex) = ((MovieList.SelectedItem as VideoRow)?.Video.Path, MovieList.SelectedIndex);
         var movies = _library.Movies.Select(Row).ToList();
         MovieList.ItemsSource = movies;
-        MovieList.SelectedItem = movies.Find(row => row.Video.Path == movie) ?? movies.FirstOrDefault();
+        MovieList.SelectedItem = movies.Find(row => row.Video.Path == movie) ?? Near(movies, movieIndex);
         var shows = _library.Shows.Select(s => new ShowRow(s)).ToList();
         ShowList.ItemsSource = shows;
-        ShowList.SelectedItem = shows.Find(row => row.Name == show) ?? shows.FirstOrDefault();
+        ShowList.SelectedItem = shows.Find(row => row.Name == show) ?? Near(shows, showIndex);
 
         if (_library.Shows.Count == 0 && _library.Movies.Count > 0) MoviesTab.IsChecked = true;
         else if (_library.Movies.Count == 0 && _library.Shows.Count > 0) TvTab.IsChecked = true;
         Refresh();
         FocusList();
         _ = LoadCovers(movies, shows);
+
+        static T? Near<T>(List<T> rows, int index) where T : class => rows.Count == 0 ? null : rows[Math.Clamp(index, 0, rows.Count - 1)];
     }
 
     /// <summary>Shows the covers already on this PC, then downloads the rest if there's a key.</summary>
@@ -301,6 +309,56 @@ public partial class MainWindow : Window
     {
         // Only on a row: not the scroll bar or a season's heading.
         if (ItemsControl.ContainerFromElement((ListBox)sender, (DependencyObject)e.OriginalSource) is ListBoxItem) await Play();
+    }
+
+    /// <summary>Offers to ignore the folder a movie, episode or show is in, or one further up.</summary>
+    private void List_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        var list = (ListBox)sender;
+        var videos = (ItemsControl.ContainerFromElement(list, (DependencyObject)e.OriginalSource) as ListBoxItem)?.Content switch
+        {
+            VideoRow row => [row.Video.Path],
+            ShowRow row => row.Show.Episodes.Select(episode => episode.Path),
+            _ => [],
+        };
+        var folders = _scanning ? [] : _places.FoldersToIgnore(videos);
+        if (folders.Count == 0)
+        {
+            e.Handled = true; // Nothing to offer, so no menu.
+            return;
+        }
+
+        list.ContextMenu.Items.Clear();
+        foreach (var folder in folders)
+        {
+            var item = new MenuItem { Header = $"Ignore media from {folder}".Replace("_", "__") }; // One underscore would be a shortcut key.
+            item.Click += (_, _) => Ignore(folder);
+            list.ContextMenu.Items.Add(item);
+        }
+    }
+
+    private void Ignore(string folder)
+    {
+        _places = _places.Ignoring(folder);
+        try
+        {
+            _saved.Places = _places;
+            MessageText.Text = $"Ignoring {folder}. To change that, see Folders to skip in Settings.";
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            MessageText.Text = $"Couldn't remember to ignore that folder next time: {error.Message}";
+        }
+
+        // Hand the covers on, so they don't all blink.
+        var movieCovers = MovieList.Items.OfType<VideoRow>().ToDictionary(row => row.Video.Path, row => row.Cover);
+        var showCovers = ShowList.Items.OfType<ShowRow>().ToDictionary(row => row.Name, row => row.Cover);
+        _library = _library.Without(_places);
+        ShowLibrary();
+        foreach (var row in MovieList.Items.OfType<VideoRow>())
+            if (movieCovers.GetValueOrDefault(row.Video.Path) is { } cover) row.SetCover(cover);
+        foreach (var row in ShowList.Items.OfType<ShowRow>())
+            if (showCovers.GetValueOrDefault(row.Name) is { } cover) row.SetCover(cover);
     }
 
     private async void Play_Click(object sender, RoutedEventArgs e) => await Play();
