@@ -29,7 +29,6 @@ TMDB's rules: credit them, show their logo, and keep nothing longer than 6 month
 
 Still to do:
 - Try it with a real key. So far it's been tested against a stand-in for TMDB.
-- Show the TMDB logo in Settings.
 - If wrong covers turn out to be a problem, add a way to fix one by hand.
 
 ## Open questions
