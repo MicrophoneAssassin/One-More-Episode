@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/OneMoreEpisode.App/OneMoreEpisode.App.csproj" />
+  <Project Path="src/OneMoreEpisode.Core/OneMoreEpisode.Core.csproj" />
+  <Project Path="tests/OneMoreEpisode.Core.Tests/OneMoreEpisode.Core.Tests.csproj" />
+</Solution>

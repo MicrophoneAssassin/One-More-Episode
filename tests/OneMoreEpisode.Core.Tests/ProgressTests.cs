@@ -1,0 +1,83 @@
+using OneMoreEpisode.Core;
+
+namespace OneMoreEpisode.Core.Tests;
+
+public sealed class TempFolder : IDisposable
+{
+    public string Path { get; } = Directory.CreateTempSubdirectory("OneMoreEpisodeTests").FullName;
+    public void Dispose() => Directory.Delete(Path, recursive: true);
+}
+
+public class ProgressTests
+{
+    [Theory]
+    [InlineData(600, false, 600)]
+    [InlineData(949, false, 949)]
+    [InlineData(950, true, 0)]
+    public void StartsOverOnceWatched(int position, bool watched, int resumeAt)
+    {
+        var progress = new Progress(position, 1000);
+        Assert.Equal((watched, resumeAt), (progress.IsWatched, progress.ResumeAt));
+    }
+
+    [Theory]
+    [InlineData(12, "0:12")]
+    [InlineData(3599, "59:59")]
+    [InlineData(3725, "1:02:05")]
+    public void Clock(int seconds, string expected) => Assert.Equal(expected, Progress.Clock(seconds));
+
+    [Fact]
+    public void ComesBackAfterSaving()
+    {
+        using var temp = new TempFolder();
+        var folder = Path.Combine(temp.Path, "new");
+        var saved = new SavedFiles(folder);
+        Assert.Null(saved.LibraryFolder);
+        Assert.Empty(saved.LoadProgress());
+
+        saved.LibraryFolder = @"D:\Médía";
+        saved.SaveProgress(@"D:\A.mkv", new Progress(5, 100));
+        new SavedFiles(folder).SaveProgress(@"D:\B.mkv", new Progress(6, 100)); // a second window
+        saved.SaveProgress(@"d:\a.mkv", new Progress(7, 100));
+
+        var again = new SavedFiles(folder);
+        Assert.Equal(@"D:\Médía", again.LibraryFolder);
+        Assert.Equal(2, again.LoadProgress().Count);
+        Assert.Equal(new Progress(7, 100), again.LoadProgress()[@"D:\A.mkv"]);
+        Assert.Equal(new Progress(6, 100), again.LoadProgress()[@"D:\B.mkv"]);
+    }
+
+    [Fact]
+    public void KeepsACopyOfACorruptFile()
+    {
+        using var temp = new TempFolder();
+        var file = Path.Combine(temp.Path, "progress.json");
+        File.WriteAllText(file, "{ nope");
+        Assert.Empty(new SavedFiles(temp.Path).LoadProgress());
+        Assert.Equal("{ nope", File.ReadAllText(file + ".bad"));
+    }
+}
+
+public class VlcStatusTests
+{
+    private static string Json(string state = "playing", string file = "a.mkv", int time = 12) =>
+        $$"""{"state":"{{state}}","time":{{time}},"length":120,"information":{"category":{"meta":{"filename":"{{file}}"} } } }""";
+
+    [Fact]
+    public void ReadsPlayingAndPaused()
+    {
+        Assert.Equal(new Progress(12, 120), VlcStatus.Read(Json(), "a.mkv"));
+        Assert.Equal(new Progress(12, 120), VlcStatus.Read(Json("paused"), "a.mkv"));
+    }
+
+    [Fact]
+    public void IgnoresAnythingElse()
+    {
+        Assert.Null(VlcStatus.Read(Json("stopped"), "a.mkv"));
+        Assert.Null(VlcStatus.Read(Json(file: "other.mkv"), "a.mkv"));
+        Assert.Null(VlcStatus.Read(Json(time: 0), "a.mkv"));
+        Assert.Null(VlcStatus.Read("""{"state":"playing","time":-1,"length":-1,"information":[]}""", "a.mkv"));
+        Assert.Null(VlcStatus.Read("<html>", "a.mkv"));
+        Assert.Null(VlcStatus.Read("[]", "a.mkv"));
+    }
+}

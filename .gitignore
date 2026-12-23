@@ -14,3 +14,6 @@ __pycache__/
 *.mkv
 *.mp4
 *.avi
+
+# Saved playback positions from the quick test
+positions.json

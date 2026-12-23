@@ -1,14 +1,22 @@
 # Plan
 
-## 1. Quick test (do this first)
+## 1. Quick test (works, 2026-12-22)
 A small script that starts VLC on a file, reads the playback position while it plays, saves it, and resumes from there.
 
 Done when: close VLC partway through a video, run the script again, and it picks up within a few seconds of where it stopped.
 
-## 2. First milestone
-Point it at a folder, list movies and TV episodes, play one in VLC, and resume where you left off. Break this into tasks with tests once the quick test works.
+Result: works with VLC on Windows, tested on a generated 2-minute video. It resumed at the saved second both after closing VLC and after killing it. Script: `quick-test/play.py`.
+
+How: VLC's built-in web interface, on this PC only with a random port and password per run, reports the position once a second. `:start-time` resumes. Past 95% counts as finished and starts over next time.
+
+## 2. First milestone (built, 2026-12-22)
+Point it at a folder, list movies and TV episodes, play one in VLC, and resume where you left off.
+
+Tested with a made-up library. Still to do: try it on a real one, and add any names it gets wrong to `VideoNamesTests`.
 
 ## Open questions
 - Controlled by remote, game controller, or keyboard and mouse?
 - Where do cover art and episode info come from: an online source, image files next to the videos, or both?
-- What is it built with? Not decided. Just Pick One (`C:\GameLauncher`) uses .NET 9 and WPF, and already has controller support and a big picture layout to learn from.
+
+## Decided
+- Built with WPF on .NET 10 (Ryan, 2026-12-22). Windows only for now. Logic stays out of the window so a Mac version could reuse it. Just Pick One (`C:\GameLauncher`) has controller support and a big picture layout to learn from.
