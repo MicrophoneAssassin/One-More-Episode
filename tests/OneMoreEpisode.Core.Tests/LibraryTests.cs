@@ -53,4 +53,31 @@ public class LibraryTests
     [Fact]
     public void AMissingFolderIsAnErrorNotAnEmptyLibrary() =>
         Assert.Throws<DirectoryNotFoundException>(() => Library.Scan(@"C:\no\such\folder"));
+
+    [Fact]
+    public void ScansDrivesTogetherWithoutProgramsGamesOrSmallClips()
+    {
+        using var one = new TempFolder();
+        using var two = new TempFolder();
+        void Add(TempFolder drive, string file, int size = 100)
+        {
+            var path = Path.Combine(drive.Path, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, new byte[size]);
+        }
+        Add(one, @"TV\Show\Season 1\01.mkv");
+        Add(two, @"More\Show\Season 2\01.mkv");
+        Add(two, @"Users\me\Film (1999).mp4");
+        Add(two, @"Users\me\clip.mp4", size: 99);
+        Add(two, @"Users\me\notes.txt");
+        Add(one, @"Program Files\App\intro.mp4");
+        Add(one, @"SteamLibrary\steamapps\common\Game\cutscene.mp4");
+        Add(one, @".cache\thing.mp4");
+        Add(one, @"Hidden\thing.mp4");
+        File.SetAttributes(Path.Combine(one.Path, "Hidden"), FileAttributes.Hidden);
+
+        var library = Library.ScanDrives([one.Path, @"C:\no\such\drive", two.Path], smallest: 100);
+        Assert.Equal("Film", Assert.Single(library.Movies).Title);
+        Assert.Equal([1, 2], Assert.Single(library.Shows).Episodes.Select(e => e.Season));
+    }
 }

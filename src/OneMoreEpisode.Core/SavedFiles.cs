@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace OneMoreEpisode.Core;
 
-/// <summary>The app's own two files: where the library is, and how far into each video someone got.</summary>
+/// <summary>The app's own two files: the settings, and how far into each video someone got.</summary>
 /// <param name="folder">Normally <c>%AppData%\OneMoreEpisode</c>.</param>
 public sealed class SavedFiles(string folder)
 {
@@ -11,12 +11,22 @@ public sealed class SavedFiles(string folder)
     private readonly string _progress = Path.Combine(folder, "progress.json");
     private readonly string _settings = Path.Combine(folder, "settings.json");
 
-    private sealed record Settings(string? LibraryFolder);
+    private sealed record Settings(string? LibraryFolder = null, string? Theme = null);
 
+    private Settings Current => Read<Settings>(_settings) ?? new();
+
+    /// <summary>Null means every drive on this PC.</summary>
     public string? LibraryFolder
     {
-        get => Read<Settings>(_settings)?.LibraryFolder;
-        set => Write(_settings, new Settings(value));
+        get => Current.LibraryFolder;
+        set => Write(_settings, Current with { LibraryFolder = value });
+    }
+
+    /// <summary>Null until someone picks one.</summary>
+    public string? Theme
+    {
+        get => Current.Theme;
+        set => Write(_settings, Current with { Theme = value });
     }
 
     /// <summary>Progress by the video's full path, ignoring case.</summary>

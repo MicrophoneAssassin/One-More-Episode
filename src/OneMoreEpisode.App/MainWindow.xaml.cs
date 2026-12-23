@@ -19,7 +19,7 @@ public partial class MainWindow : Window
 
     private Library _library = Library.Empty;
     private Dictionary<string, Progress> _progress = new(StringComparer.OrdinalIgnoreCase);
-    private string? _folder;
+    private string? _folder; // null means every drive
     private string? _problem;
     private bool _scanning;
     private VideoRow? _playing;
@@ -28,6 +28,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        ThemeList.ItemsSource = Theme.All;
+        ThemeList.SelectedItem = SavedTheme();
         Loaded += async (_, _) =>
         {
             try
@@ -43,12 +45,48 @@ public partial class MainWindow : Window
         };
     }
 
+    /// <summary>The saved theme, in place before the window appears.</summary>
+    private Theme SavedTheme()
+    {
+        try
+        {
+            return Theme.Named(_saved.Theme);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return Theme.Named(null); // Loading the progress will say what's wrong.
+        }
+    }
+
+    private void ThemeList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ThemeList.SelectedItem is not Theme theme) return;
+        theme.Apply();
+        MatchTitleBar();
+        if (!IsLoaded) return;
+        try
+        {
+            _saved.Theme = theme.Name;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            MessageText.Text = $"Couldn't remember that theme for next time: {error.Message}";
+        }
+    }
+
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        // A dark title bar, whatever Windows is set to. Older versions of Windows ignore it.
-        var on = 1;
-        _ = DwmSetWindowAttribute(new WindowInteropHelper(this).Handle, UseImmersiveDarkMode, ref on, sizeof(int));
+        MatchTitleBar();
+    }
+
+    /// <summary>A light or dark title bar to suit the theme, whatever Windows is set to. Older versions of Windows ignore it.</summary>
+    private void MatchTitleBar()
+    {
+        var window = new WindowInteropHelper(this).Handle;
+        if (window == IntPtr.Zero) return;
+        var dark = ThemeList.SelectedItem is Theme { IsLight: true } ? 0 : 1;
+        _ = DwmSetWindowAttribute(window, UseImmersiveDarkMode, ref dark, sizeof(int));
     }
 
     private const int UseImmersiveDarkMode = 20;
@@ -63,24 +101,21 @@ public partial class MainWindow : Window
     private async Task Scan()
     {
         if (_scanning) return;
-        if (_folder is { } folder)
+        _scanning = true;
+        _problem = null;
+        Refresh();
+        try
         {
-            _scanning = true;
-            _problem = null;
-            Refresh();
-            try
-            {
-                _library = await Task.Run(() => Library.Scan(folder));
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                _library = Library.Empty;
-                _problem = e is DirectoryNotFoundException
-                    ? $"Can't find {folder}.\nIf it's on another drive, plug it in and choose Rescan."
-                    : $"Couldn't read {folder}.\n{e.Message}";
-            }
-            _scanning = false;
+            _library = await Task.Run(() => _folder is { } folder ? Library.Scan(folder) : Library.ScanDrives(Library.LocalDrives()));
         }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _library = Library.Empty;
+            _problem = e is DirectoryNotFoundException
+                ? $"Can't find {_folder}.\nIf it's on another drive, plug it in and choose Rescan."
+                : $"Couldn't read {_folder}.\n{e.Message}";
+        }
+        _scanning = false;
 
         var show = (ShowList.SelectedItem as Show)?.Name;
         var movie = (MovieList.SelectedItem as VideoRow)?.Video.Path;
@@ -102,15 +137,14 @@ public partial class MainWindow : Window
     private void Refresh()
     {
         var count = OnTv ? _library.Shows.Count : _library.Movies.Count;
-        EmptyText.Text = _scanning && count == 0 ? "Looking for videos..."
-            : _problem ?? (_folder is null ? "Choose the folder your movies and shows are in."
-            : count > 0 ? ""
-            : OnTv ? "No TV episodes found in this folder." : "No movies found in this folder.");
+        EmptyText.Text = _scanning && count == 0 ? (_folder is null ? "Looking for videos on all your drives..." : "Looking for videos...")
+            : _problem ?? (count > 0 ? "" : $"No {(OnTv ? "TV episodes" : "movies")} found {(_folder is null ? "on your drives" : "in this folder")}.");
         TvPage.Visibility = OnTv && count > 0 ? Visibility.Visible : Visibility.Collapsed;
         MovieList.Visibility = !OnTv && count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        FolderButton.IsEnabled = RescanButton.IsEnabled = !_scanning;
-        RescanButton.Visibility = _folder is null ? Visibility.Collapsed : Visibility.Visible;
+        FolderButton.IsEnabled = DrivesButton.IsEnabled = RescanButton.IsEnabled = !_scanning;
+        RescanButton.Content = _scanning ? "Scanning..." : "_Rescan";
+        DrivesButton.Visibility = _folder is null ? Visibility.Collapsed : Visibility.Visible;
         FolderButton.ToolTip = _folder;
 
         SelectedText.Text = _playing is not null ? $"Playing in VLC: {_playing.FullName}" : Selected?.FullName ?? "";
@@ -242,14 +276,22 @@ public partial class MainWindow : Window
         if (Directory.Exists(_folder)) dialog.InitialDirectory = _folder;
         if (dialog.ShowDialog(this) != true) return;
 
-        _folder = dialog.FolderName;
+        await ScanIn(dialog.FolderName);
+    }
+
+    private async void AllDrives_Click(object sender, RoutedEventArgs e) => await ScanIn(null);
+
+    /// <param name="folder">Null for every drive.</param>
+    private async Task ScanIn(string? folder)
+    {
+        _folder = folder;
         try
         {
-            _saved.LibraryFolder = _folder;
+            _saved.LibraryFolder = folder;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            MessageText.Text = $"Couldn't remember that folder for next time: {error.Message}";
+            MessageText.Text = $"Couldn't remember where to look for next time: {error.Message}";
         }
         await Scan();
     }

@@ -48,6 +48,21 @@ public class ProgressTests
     }
 
     [Fact]
+    public void ChangingOneSettingKeepsTheOther()
+    {
+        using var temp = new TempFolder();
+        File.WriteAllText(Path.Combine(temp.Path, "settings.json"), """{ "LibraryFolder": "D:\\TV" }"""); // from before themes
+        var saved = new SavedFiles(temp.Path);
+        Assert.Null(saved.Theme);
+
+        saved.Theme = "Arcade";
+        Assert.Equal(@"D:\TV", saved.LibraryFolder);
+        saved.LibraryFolder = null;
+        Assert.Equal("Arcade", saved.Theme);
+        Assert.Null(saved.LibraryFolder);
+    }
+
+    [Fact]
     public void KeepsACopyOfACorruptFile()
     {
         using var temp = new TempFolder();

@@ -14,6 +14,11 @@ Point it at a folder, list movies and TV episodes, play one in VLC, and resume w
 
 Tested with a made-up library. Still to do: try it on a real one, and add any names it gets wrong to `VideoNamesTests`.
 
+## 3. All drives and themes (built, 2026-12-22)
+Scans every local drive unless a folder is chosen, and has five themes, four of them in 90s colours.
+
+A whole-drive scan can't tell a home video or a game's cutscene from a movie, so some still show up under Movies. The folders it skips are listed in `Library.cs`.
+
 ## Open questions
 - Controlled by remote, game controller, or keyboard and mouse?
 - Where do cover art and episode info come from: an online source, image files next to the videos, or both?
