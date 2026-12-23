@@ -12,7 +12,7 @@ dotnet run --project src/OneMoreEpisode.App
 dotnet test
 ```
 
-Arrow keys and Enter, or the mouse. Your videos are never changed: names are cleaned up on screen only. Your folders, theme and progress are saved in `%AppData%\OneMoreEpisode`.
+Arrow keys and Enter, or the mouse. Your videos are never changed: names are cleaned up on screen only, here and in VLC. Your folders, theme and progress are saved in `%AppData%\OneMoreEpisode`.
 
 By default it looks through every drive in or plugged into the PC, but not network drives. It leaves out Windows, programs, games, hidden folders and anything under 50 MB.
 

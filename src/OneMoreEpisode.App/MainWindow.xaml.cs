@@ -213,7 +213,7 @@ public partial class MainWindow : Window
         var path = row.Video.Path;
         try
         {
-            var reached = await new VlcPlayer(vlc).Play(path, row.Progress?.ResumeAt ?? 0, progress =>
+            var reached = await new VlcPlayer(vlc).Play(path, row.FullName, row.Progress?.ResumeAt ?? 0, progress =>
             {
                 _progress[path] = progress;
                 RowFor(path)?.Update(progress);

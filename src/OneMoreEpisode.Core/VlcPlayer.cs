@@ -15,10 +15,11 @@ public sealed class VlcPlayer(string vlc)
     /// Starts VLC and waits until it closes. VLC reports its position through its web interface,
     /// which only this PC can reach, on a new port and password each time.
     /// </summary>
+    /// <param name="title">The name VLC shows, instead of the file's own.</param>
     /// <param name="startAt">Seconds to start from.</param>
     /// <param name="report">Called about once a second while the video plays, whenever the position changes.</param>
     /// <returns>The last position, or null if the video never played.</returns>
-    public async Task<Progress?> Play(string video, int startAt, Action<Progress> report)
+    public async Task<Progress?> Play(string video, string title, int startAt, Action<Progress> report)
     {
         var port = FreePort();
         var password = RandomNumberGenerator.GetHexString(32);
@@ -29,6 +30,7 @@ public sealed class VlcPlayer(string vlc)
             "--extraintf=http", "--http-host=127.0.0.1", $"--http-port={port}", $"--http-password={password}",
             "--qt-continue=0", // this app does the resuming, so VLC shouldn't ask
             "--fullscreen", "--play-and-exit",
+            .. TitleArguments(title),
             video, $":start-time={startAt}"])
             start.ArgumentList.Add(argument);
 
@@ -54,6 +56,19 @@ public sealed class VlcPlayer(string vlc)
         }
         return last;
     }
+
+    /// <summary>
+    /// Shows the title in the window's title bar, and over the video for the first few seconds.
+    /// VLC's own title is turned off because it prefers the one saved inside the file, which is often junk.
+    /// </summary>
+    public static string[] TitleArguments(string title) =>
+    [
+        // VLC fills in codes in both: $ ones in the title bar, % ones over the video. Doubled means the character itself.
+        $"--input-title-format={title.Replace("$", "$$")}",
+        "--no-video-title-show",
+        "--sub-source=marq", $"--marq-marquee={title.Replace("%", "%%")}",
+        "--marq-timeout=5000", "--marq-position=8", // 5 seconds, bottom centre
+    ];
 
     private static int FreePort()
     {

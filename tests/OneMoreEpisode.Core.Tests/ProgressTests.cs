@@ -81,6 +81,17 @@ public class ProgressTests
     }
 }
 
+public class VlcPlayerTests
+{
+    [Fact]
+    public void TitleIsShownAsWritten()
+    {
+        var arguments = VlcPlayer.TitleArguments("100% $t");
+        Assert.Contains("--input-title-format=100% $$t", arguments);
+        Assert.Contains("--marq-marquee=100%% $t", arguments);
+    }
+}
+
 public class VlcStatusTests
 {
     private static string Json(string state = "playing", string file = "a.mkv", int time = 12) =>

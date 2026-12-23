@@ -21,7 +21,7 @@ public sealed class VideoRow(Video video, Progress? progress) : CoverRow
 
     public string Season => Video is not Episode e ? "" : e.Season == 0 ? "Specials" : $"Season {e.Season}";
 
-    /// <summary>What's playing, for the bar at the bottom.</summary>
+    /// <summary>What's playing, for the bar at the bottom and for VLC.</summary>
     public string FullName => Video switch
     {
         Episode e => $"{e.Show} · {Season} · {Name}",
