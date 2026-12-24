@@ -9,6 +9,7 @@
     <AssemblyName>OneMoreEpisode</AssemblyName>
     <AssemblyTitle>One More Episode</AssemblyTitle>
     <Product>One More Episode</Product>
+    <ApplicationIcon>AppIcon.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

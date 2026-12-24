@@ -44,6 +44,7 @@ The round buttons at the top right change the theme: Arcade, Paper Cup, Video St
 - `src/OneMoreEpisode.App` - WPF window
 - `tests/OneMoreEpisode.Core.Tests` - xUnit tests
 - `quick-test` - the Python script that proved the VLC part
+- `tools/make-icon.ps1` - draws the app icon
 
 ## The problem
 Plex and Kodi are way too overcomplicated for playing local movie and TV files.
