@@ -27,8 +27,9 @@ Movies are a grid of posters, and each show has one beside it. Pictures next to 
 
 TMDB's rules: credit them, show their logo, and keep nothing longer than 6 months. Free for non-commercial use only.
 
+Works with a real TMDB key (tested 2026-12-25).
+
 Still to do:
-- Try it with a real key. So far it's been tested against a stand-in for TMDB.
 - If wrong covers turn out to be a problem, add a way to fix one by hand.
 
 ## Open questions
