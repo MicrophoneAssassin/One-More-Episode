@@ -81,6 +81,13 @@
                 <TextBlock Style="{StaticResource Hint}" Margin="4,0,8,16" Text="If one folder holds both, add it to TV and movies. They'll be told apart by their names." />
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
+                        <TextBlock Style="{StaticResource Heading}" Text="Subtitles" />
+                        <ComboBox x:Name="SubtitleLanguage" Style="{StaticResource Choice}" Margin="0,10,0,0" MaxDropDownHeight="300" DisplayMemberPath="Name" AutomationProperties.Name="Subtitle language" />
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0" Text="Turned on in VLC when a video has them in this language. Those videos are marked CC in the lists. If a video's subtitles don't say what language they're in, they count too." />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
                         <TextBlock Style="{StaticResource Heading}" Text="Cover art" />
                         <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,10">
                             Covers come from TMDB. To download them, <Hyperlink Foreground="{DynamicResource AccentBrush}" NavigateUri="https://www.themoviedb.org/settings/api" RequestNavigate="Link_RequestNavigate">get a free key</Hyperlink> and paste it here. It's saved on this PC only.

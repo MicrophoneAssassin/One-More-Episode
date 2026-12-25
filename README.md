@@ -30,6 +30,11 @@ By default it looks through every drive in or plugged into the PC, but not netwo
 - Add folders to skip. You can also right-click a movie, show or episode and choose **Ignore media from** its folder, or one further up.
 - Turn off finding videos on all drives, to use only the folders you added.
 
+### Subtitles
+Choose a language in **Settings** and VLC turns those subtitles on by itself. If a video's subtitles don't say what language they're in, it uses them anyway.
+
+**CC** marks the videos that have them. Select a video to see which languages it has. That covers subtitles stored inside MKV, WebM, MP4, M4V and MOV files, and separate files such as `Film.en.srt` next to the video or in a `Subs` folder. It can't see subtitles that are part of the picture, or look inside other kinds of file, such as AVI.
+
 ### Cover art
 A `poster.jpg` next to a video is used if there is one. To download the rest from [TMDB](https://www.themoviedb.org), get a free key from your [TMDB account settings](https://www.themoviedb.org/settings/api) and paste it into **Settings**. Either the API key or the read access token works. It's saved in `settings.json` in the folder above, not encrypted.
 

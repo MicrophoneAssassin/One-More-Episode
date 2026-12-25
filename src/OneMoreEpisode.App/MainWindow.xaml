@@ -10,6 +10,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
                     <RowDefinition />
@@ -18,8 +19,9 @@
                 <TextBlock TextTrimming="CharacterEllipsis">
                     <Run Text="{Binding Name, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Detail, Mode=OneWay}" Foreground="{DynamicResource QuietTextBrush}" />
                 </TextBlock>
-                <TextBlock Grid.Column="1" Margin="16,0,0,0" Text="{Binding Status}" Foreground="{DynamicResource QuietTextBrush}" />
-                <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" Height="3" MinHeight="3" Margin="0,8,0,0" Maximum="1" Value="{Binding Fraction, Mode=OneWay}"
+                <Border Grid.Column="1" Margin="16,0,0,0" Style="{StaticResource SubtitleBadge}" ToolTip="{Binding SubtitleText}" Visibility="{Binding HasSubtitles, Converter={StaticResource Show}}"><TextBlock Text="CC" /></Border>
+                <TextBlock Grid.Column="2" Margin="16,0,0,0" Text="{Binding Status}" Foreground="{DynamicResource QuietTextBrush}" />
+                <ProgressBar Grid.Row="1" Grid.ColumnSpan="3" Height="3" MinHeight="3" Margin="0,8,0,0" Maximum="1" Value="{Binding Fraction, Mode=OneWay}"
                              Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource TrackBrush}" Style="{StaticResource ThinBar}"
                              Visibility="{Binding IsStarted, Converter={StaticResource Show}}" />
             </Grid>
@@ -49,7 +51,18 @@
                 <TextBlock Margin="0,8,0,0" Text="{Binding Name}" ToolTip="{Binding FullName}" TextTrimming="CharacterEllipsis" />
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Text="{Binding Status}" FontSize="14" Foreground="{DynamicResource QuietTextBrush}" />
-                    <TextBlock Text="{Binding Detail}" FontSize="14" Foreground="{DynamicResource QuietTextBrush}" />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding Detail}" Margin="0,0,8,0" FontSize="14" Foreground="{DynamicResource QuietTextBrush}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed" /></Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <Border Style="{StaticResource SubtitleBadge}" ToolTip="{Binding SubtitleText}" Visibility="{Binding HasSubtitles, Converter={StaticResource Show}}"><TextBlock Text="CC" /></Border>
+                    </StackPanel>
                 </DockPanel>
                 <ProgressBar Height="3" MinHeight="3" Margin="0,6,0,0" Maximum="1" Value="{Binding Fraction, Mode=OneWay}"
                              Foreground="{DynamicResource AccentBrush}" Background="{DynamicResource TrackBrush}" Style="{StaticResource ThinBar}"
@@ -127,6 +140,7 @@
             <Button x:Name="PlayButton" DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Click="Play_Click" />
             <StackPanel VerticalAlignment="Center" Margin="4,0,20,0">
                 <TextBlock x:Name="SelectedText" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="SubtitleText" TextTrimming="CharacterEllipsis" FontSize="14" Foreground="{DynamicResource QuietTextBrush}" />
                 <TextBlock x:Name="MessageText" TextWrapping="Wrap" FontSize="14" Foreground="{DynamicResource AccentBrush}" AutomationProperties.LiveSetting="Polite">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">

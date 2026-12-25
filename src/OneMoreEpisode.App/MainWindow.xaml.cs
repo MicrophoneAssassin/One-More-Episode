@@ -19,10 +19,13 @@ public partial class MainWindow : Window
     private readonly Covers _covers = new(Path.Combine(DataFolder, "covers"), new HttpClient { Timeout = TimeSpan.FromSeconds(20) });
     private CancellationTokenSource _coverWork = new();
     private string? _tmdbKey;
+    private string? _subtitleLanguage;
 
     private Library _library = Library.Empty;
     private Dictionary<string, Progress> _progress = new(StringComparer.OrdinalIgnoreCase);
     private Places _places = Places.Default;
+    private readonly Dictionary<string, Subtitles> _subtitles = new(StringComparer.OrdinalIgnoreCase);
+    private CancellationTokenSource _subtitleWork = new();
     private bool _scanning;
     private VideoRow? _playing;
     private bool _closeAfterPlaying;
@@ -38,6 +41,7 @@ public partial class MainWindow : Window
             {
                 _places = _saved.Places;
                 _tmdbKey = _saved.TmdbKey;
+                _subtitleLanguage = _saved.SubtitleLanguage;
                 _progress = new(_saved.LoadProgress(), StringComparer.OrdinalIgnoreCase);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -96,6 +100,7 @@ public partial class MainWindow : Window
         Refresh();
         _library = await Task.Run(() => Library.Scan(_places));
         _scanning = false;
+        _subtitles.Clear(); // Someone may have added some.
         if (_library.Missing.Count > 0)
             MessageText.Text = $"Couldn't read {string.Join(" or ", _library.Missing)}. If it's on another drive, plug it in and choose Rescan.";
 
@@ -119,6 +124,7 @@ public partial class MainWindow : Window
         Refresh();
         FocusList();
         _ = LoadCovers(movies, shows);
+        _ = LoadSubtitles();
 
         static T? Near<T>(List<T> rows, int index) where T : class => rows.Count == 0 ? null : rows[Math.Clamp(index, 0, rows.Count - 1)];
     }
@@ -180,7 +186,33 @@ public partial class MainWindow : Window
         }
     }
 
-    private VideoRow Row(Video video) => new(video, _progress.GetValueOrDefault(video.Path));
+    /// <summary>Looks into each video for subtitles, marking the rows as it goes.</summary>
+    private async Task LoadSubtitles()
+    {
+        _subtitleWork.Cancel();
+        _subtitleWork = new();
+        var cancel = _subtitleWork.Token;
+        var videos = _library.Shows.SelectMany(s => s.Episodes).Concat<Video>(_library.Movies)
+            .Select(v => v.Path).Where(path => !_subtitles.ContainsKey(path)).ToList();
+
+        // In batches, so a big library doesn't keep the window busy.
+        foreach (var batch in videos.Chunk(32))
+        {
+            var found = await Task.Run(() => batch.AsParallel().WithDegreeOfParallelism(4).Select(path => (Path: path, Subtitles: Subtitles.For(path))).ToList());
+            if (cancel.IsCancellationRequested) return; // A newer scan has taken over.
+            foreach (var (path, subtitles) in found) _subtitles[path] = subtitles;
+            foreach (var row in EpisodeList.Items.OfType<VideoRow>().Concat(MovieList.Items.OfType<VideoRow>()))
+                if (row.SubtitleText == "" && _subtitles.TryGetValue(row.Video.Path, out var subtitles)) row.SetSubtitles(subtitles, _subtitleLanguage);
+            Refresh();
+        }
+    }
+
+    private VideoRow Row(Video video)
+    {
+        var row = new VideoRow(video, _progress.GetValueOrDefault(video.Path));
+        if (_subtitles.TryGetValue(video.Path, out var subtitles)) row.SetSubtitles(subtitles, _subtitleLanguage);
+        return row;
+    }
 
     /// <summary>Shows the current tab, and what the selected video and Play button say.</summary>
     private void Refresh()
@@ -197,6 +229,7 @@ public partial class MainWindow : Window
         RescanButton.Content = _scanning ? "Scanning..." : "_Rescan";
 
         SelectedText.Text = _playing is not null ? $"Playing in VLC: {_playing.FullName}" : Selected?.FullName ?? "";
+        SubtitleText.Text = (_playing ?? Selected)?.SubtitleText ?? "";
         PlayButton.Content = _playing is not null ? "Playing" : Selected?.PlayText ?? "Play";
         PlayButton.IsEnabled = _playing is null && Selected is not null;
     }
@@ -221,7 +254,8 @@ public partial class MainWindow : Window
         var path = row.Video.Path;
         try
         {
-            var reached = await new VlcPlayer(vlc).Play(path, row.FullName, row.Progress?.ResumeAt ?? 0, now =>
+            var subtitles = _subtitleLanguage is null ? [] : VlcPlayer.SubtitleArguments(await Task.Run(() => Subtitles.For(path)), _subtitleLanguage);
+            var reached = await new VlcPlayer(vlc).Play(path, row.FullName, row.Progress?.ResumeAt ?? 0, subtitles, now =>
             {
                 var progress = now.After(_progress.GetValueOrDefault(path));
                 _progress[path] = progress;
@@ -376,17 +410,19 @@ public partial class MainWindow : Window
 
     private async void Settings_Click(object sender, RoutedEventArgs e)
     {
-        var window = new SettingsWindow(_places, _tmdbKey) { Owner = this };
+        var window = new SettingsWindow(_places, _tmdbKey, _subtitleLanguage) { Owner = this };
         window.SourceInitialized += (_, _) => TitleBar.Match(window, (Theme)ThemeList.SelectedItem);
         if (window.ShowDialog() != true) return;
 
         _places = window.Places;
         _tmdbKey = window.Key;
+        _subtitleLanguage = window.ChosenLanguage;
         MessageText.Text = "";
         try
         {
             _saved.Places = _places;
             _saved.TmdbKey = _tmdbKey;
+            _saved.SubtitleLanguage = _subtitleLanguage;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

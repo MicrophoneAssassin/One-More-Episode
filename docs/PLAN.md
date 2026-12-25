@@ -32,6 +32,9 @@ Works with a real TMDB key (tested 2026-12-25).
 Still to do:
 - If wrong covers turn out to be a problem, add a way to fix one by hand.
 
+## 6. Subtitles (built, 2026-12-25)
+A subtitle language in Settings, and a CC mark on videos that have subtitles. The app picks the exact track because VLC's own choice can be one that's only for foreign lines, and it skips unlabelled ones.
+
 ## Open questions
 - Controlled by remote, game controller, or keyboard and mouse?
 - Where does episode info come from: TMDB like the covers, files next to the videos, or both?

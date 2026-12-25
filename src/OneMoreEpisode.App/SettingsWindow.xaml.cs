@@ -8,17 +8,20 @@ using OneMoreEpisode.Core;
 
 namespace OneMoreEpisode.App;
 
-/// <summary>Where to look for videos, and the key for downloading covers. Nothing changes unless it's saved.</summary>
+/// <summary>Where to look for videos, the subtitle language, and the key for downloading covers. Nothing changes unless it's saved.</summary>
 public partial class SettingsWindow : Window
 {
     private readonly ObservableCollection<string> _tv;
     private readonly ObservableCollection<string> _movies;
     private readonly ObservableCollection<string> _skip;
 
-    public SettingsWindow(Places places, string? tmdbKey)
+    public SettingsWindow(Places places, string? tmdbKey, string? subtitleLanguage)
     {
         InitializeComponent();
         TmdbKey.Password = tmdbKey ?? "";
+        List<Language> languages = [new("", "Let VLC decide"), .. Core.Language.Common];
+        SubtitleLanguage.ItemsSource = languages;
+        SubtitleLanguage.SelectedItem = languages.Find(l => l.Code == subtitleLanguage) ?? languages[0];
         AutoFind.IsChecked = places.AutoFind;
         TvFolders.ItemsSource = _tv = [.. places.Tv];
         MovieFolders.ItemsSource = _movies = [.. places.Movies];
@@ -29,6 +32,9 @@ public partial class SettingsWindow : Window
 
     /// <summary>Null if the box is empty.</summary>
     public string? Key => TmdbKey.Password.Trim() is { Length: > 0 } key ? key : null;
+
+    /// <summary>Null to let VLC decide.</summary>
+    public string? ChosenLanguage => SubtitleLanguage.SelectedItem is Language { Code: { Length: > 0 } code } ? code : null;
 
     private void Link_RequestNavigate(object sender, RequestNavigateEventArgs e) =>
         Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });

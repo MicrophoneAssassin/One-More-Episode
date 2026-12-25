@@ -36,6 +36,19 @@ public sealed class VideoRow(Video video, Progress? progress) : CoverRow
         var p => $"{Progress.Clock(p.Length - p.Position)} left",
     };
 
+    /// <summary>What subtitles it has, in words. Empty until it's been looked into.</summary>
+    public string SubtitleText { get; private set; } = "";
+
+    /// <summary>Whether it has full subtitles in the chosen language, or ones that don't say what language they're in.</summary>
+    public bool HasSubtitles { get; private set; }
+
+    public void SetSubtitles(Subtitles subtitles, string? language)
+    {
+        SubtitleText = subtitles.Summary;
+        HasSubtitles = subtitles.Best(language) is not null;
+        Changed();
+    }
+
     public double Fraction => Progress?.Fraction ?? 0;
 
     public bool IsStarted => Progress is { IsWatched: false };
@@ -49,7 +62,7 @@ public sealed class VideoRow(Video video, Progress? progress) : CoverRow
     }
 
     /// <summary>What a screen reader says.</summary>
-    public override string ToString() => string.Join(", ", new[] { Name, Detail, Status }.Where(s => s.Length > 0));
+    public override string ToString() => string.Join(", ", new[] { Name, Detail, HasSubtitles ? "Subtitles" : "", Status }.Where(s => s.Length > 0));
 
     private static string Numbers(Episode e) => e.LastNumber > e.Number ? $"{e.Number}-{e.LastNumber}" : $"{e.Number}";
 }

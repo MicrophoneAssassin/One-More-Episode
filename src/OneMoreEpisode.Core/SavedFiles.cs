@@ -11,7 +11,7 @@ public sealed class SavedFiles(string folder)
     private readonly string _progress = Path.Combine(folder, "progress.json");
     private readonly string _settings = Path.Combine(folder, "settings.json");
 
-    private sealed record Settings(string? LibraryFolder = null, string? Theme = null, Places? Places = null, string? TmdbKey = null);
+    private sealed record Settings(string? LibraryFolder = null, string? Theme = null, Places? Places = null, string? TmdbKey = null, string? SubtitleLanguage = null);
 
     private Settings Current => Read<Settings>(_settings) ?? new();
 
@@ -36,6 +36,13 @@ public sealed class SavedFiles(string folder)
     {
         get => Current.TmdbKey;
         set => Write(_settings, Current with { TmdbKey = value });
+    }
+
+    /// <summary>A code from <see cref="Language"/>. Null to let VLC decide.</summary>
+    public string? SubtitleLanguage
+    {
+        get => Current.SubtitleLanguage;
+        set => Write(_settings, Current with { SubtitleLanguage = value });
     }
 
     /// <summary>Progress by the video's full path, ignoring case.</summary>
