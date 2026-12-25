@@ -76,10 +76,15 @@ public sealed class VlcPlayer(string vlc)
     {
         if (language is null) return [];
         // Left to itself, VLC takes the first track in the language, even one that's only for foreign lines, and ignores unlabelled ones.
-        // It's fine with separate files.
-        return subtitles.Best(language) is { Track: { } track }
-            ? [$"--sub-language={language}", $"--sub-track={track}"]
-            : [$"--sub-language={language}"];
+        // It also takes one inside the video over a separate file.
+        return subtitles.Best(language) switch
+        {
+            { Track: { } track } => [$"--sub-language={language}", $"--sub-track={track}"],
+            // On its own, so its place is known: straight after the ones inside.
+            { File: { } file } => [$"--sub-language={language}", "--no-sub-autodetect-file", $"--sub-file={file}",
+                .. subtitles.IsSure ? [$"--sub-track={subtitles.All.Count(s => s.Track is not null)}"] : Array.Empty<string>()],
+            _ => [$"--sub-language={language}"],
+        };
     }
 
     private static int FreePort()

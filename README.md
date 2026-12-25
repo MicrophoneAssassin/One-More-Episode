@@ -31,7 +31,7 @@ By default it looks through every drive in or plugged into the PC, but not netwo
 - Turn off finding videos on all drives, to use only the folders you added.
 
 ### Subtitles
-Choose a language in **Settings** and VLC turns those subtitles on by itself. If a video's subtitles don't say what language they're in, it uses them anyway.
+Choose a language in **Settings** and VLC turns those subtitles on by itself. If a video's subtitles don't say what language they're in, it uses them anyway. A separate subtitle file, such as one downloaded with VLsub, is used before the ones inside the video.
 
 **CC** marks the videos that have them. Select a video to see which languages it has. That covers subtitles stored inside MKV, WebM, MP4, M4V and MOV files, and separate files such as `Film.en.srt` next to the video or in a `Subs` folder. It can't see subtitles that are part of the picture, or look inside other kinds of file, such as AVI.
 

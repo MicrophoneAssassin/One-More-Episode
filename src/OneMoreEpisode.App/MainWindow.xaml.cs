@@ -276,6 +276,12 @@ public partial class MainWindow : Window
         {
             MessageText.Text = $"Couldn't start VLC: {e.Message}";
         }
+        // Someone may have downloaded subtitles while it played.
+        if (!_closeAfterPlaying)
+        {
+            var now = _subtitles[path] = await Task.Run(() => Subtitles.For(path));
+            RowFor(path)?.SetSubtitles(now, _subtitleLanguage);
+        }
         _playing = null;
 
         if (_closeAfterPlaying)

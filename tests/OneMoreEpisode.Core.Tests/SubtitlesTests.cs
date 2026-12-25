@@ -93,23 +93,38 @@ public class SubtitlesTests
     [Fact]
     public void FindsFilesBesideTheVideo()
     {
-        var found = Read("Rocky.avi", [], "Rocky.srt", "Rocky.en.sdh.srt", "ROCKY.English.forced.srt", @"Subs\Rocky.fre.ass", "Rocky 2.srt", "Rocky 2.mkv", "Rockyish.srt", "Other.srt", "Rocky.txt");
-        Assert.Equal([new("en", false, null), new("en", true, null), new("fr", false, null), new(null, false, null)],
-            found.All.OrderBy(s => s.Language ?? "z").ThenBy(s => s.IsPartial));
+        var found = Read("Rocky.avi", [], "Rocky.srt", "Rocky.en.sdh.srt", "ROCKY.English.forced.srt", @"Subs\Rocky.fre.ass", "Rocky 2.srt", "Rocky 2.mkv", "Rockyish.srt", "Other.srt", "Rocky.txt", "Rocky.es.idx", "Rocky.es.sub");
+        Assert.All(found.All, s => Assert.StartsWith("Rocky.", Path.GetFileName(s.File), StringComparison.OrdinalIgnoreCase));
+        Assert.EndsWith(".idx", found.All.Single(s => s.Language == "es").File);
+        Assert.Equal([new("en", false, null), new("en", true, null), new("es", false, null), new("fr", false, null), new(null, false, null)],
+            found.All.Select(s => s with { File = null }).OrderBy(s => s.Language ?? "z").ThenBy(s => s.IsPartial));
     }
 
     [Fact]
     public void PicksFullSubtitlesInTheLanguage()
     {
         string[] Arguments(string? language, params Subtitle[] all) => VlcPlayer.SubtitleArguments(new(all, true), language);
-        Subtitle forced = new("en", true, 0), spanish = new("es", false, 1), english = new("en", false, 2), unlabelled = new(null, false, 3), file = new("en", false, null);
+        Subtitle forced = new("en", true, 0), spanish = new("es", false, 1), english = new("en", false, 2), unlabelled = new(null, false, 3);
 
         Assert.Empty(Arguments(null, english));
         Assert.Equal(["--sub-language=en", "--sub-track=2"], Arguments("en", forced, spanish, english, unlabelled));
         Assert.Equal(["--sub-language=en", "--sub-track=3"], Arguments("en", spanish, unlabelled));
-        Assert.Equal(["--sub-language=en"], Arguments("en", unlabelled, file));
         Assert.Equal(["--sub-language=en"], Arguments("en", forced, spanish));
         Assert.Equal("Subtitles for foreign lines only: English", new Subtitles([forced], true).Summary);
+    }
+
+    [Fact]
+    public void PrefersAFileSomeoneAdded()
+    {
+        Subtitle inside = new("en", false, 0), other = new("es", false, 1), plain = new(null, false, null, @"D:\a.srt"),
+            english = new("en", false, null, @"D:\a.eng.srt"), french = new("fr", false, null, @"D:\a.fr.srt"), forced = new("en", true, null, @"D:\a.en.forced.srt");
+        string[] Arguments(bool isSure, params Subtitle[] all) => VlcPlayer.SubtitleArguments(new(all, isSure), "en");
+
+        Assert.Equal(["--sub-language=en", "--no-sub-autodetect-file", @"--sub-file=D:\a.srt", "--sub-track=2"], Arguments(true, inside, other, french, plain));
+        Assert.Contains(@"--sub-file=D:\a.eng.srt", Arguments(true, inside, plain, english));
+        Assert.Equal(["--sub-language=en", "--sub-track=0"], Arguments(true, inside, french, forced));
+        // The place isn't known if the video couldn't be looked into.
+        Assert.Equal(["--sub-language=en", "--no-sub-autodetect-file", @"--sub-file=D:\a.srt"], Arguments(false, plain));
     }
 
     [Theory]
